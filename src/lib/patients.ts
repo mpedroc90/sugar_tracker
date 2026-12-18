@@ -51,8 +51,14 @@ export async function createInvite(patientId: string): Promise<string> {
   return row.token;
 }
 
-export const inviteUrl = (token: string, origin = window.location.origin): string =>
-  `${origin}/#/join/${token}`;
+/**
+ * Join link. `base` must include the deploy sub-path (e.g. https://x.github.io/sugar_tracker/),
+ * so it uses Vite's BASE_URL, not just the origin.
+ */
+export const inviteUrl = (
+  token: string,
+  base = window.location.origin + import.meta.env.BASE_URL,
+): string => `${base.replace(/\/?$/, '/')}#/join/${token}`;
 
 /** Joins the caller to the patient behind the token. Returns the patient id. */
 export async function acceptInvite(token: string): Promise<string> {

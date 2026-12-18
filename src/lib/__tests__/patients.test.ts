@@ -75,6 +75,13 @@ describe('patients data layer', () => {
 
   it('inviteUrl builds a join link', () => {
     expect(inviteUrl('t1', 'https://x.app')).toBe('https://x.app/#/join/t1');
+    expect(inviteUrl('t1', 'https://x.github.io/sugar_tracker/')).toBe(
+      'https://x.github.io/sugar_tracker/#/join/t1',
+    );
+  });
+
+  it('inviteUrl keeps the deploy base path by default', () => {
+    expect(inviteUrl('t1')).toBe(`${window.location.origin}${import.meta.env.BASE_URL}#/join/t1`);
   });
 
   it('saveSettings upserts', async () => {
