@@ -46,6 +46,17 @@ describe('timeToDate', () => {
   });
 });
 
+describe('timeToDate with an explicit date', () => {
+  it('uses the chosen day, even in the past or future', () => {
+    const now = new Date(2026, 11, 18, 12, 0);
+    const past = timeToDate('07:15', now, '2026-12-10');
+    expect([past.getMonth(), past.getDate(), past.getHours(), past.getMinutes()]).toEqual([
+      11, 10, 7, 15,
+    ]);
+    expect(timeToDate('23:30', now, '2026-12-19').getDate()).toBe(19);
+  });
+});
+
 describe('records data layer', () => {
   it('addRecord sends blood, meal and the stored result in one rpc', async () => {
     result = { data: 'm1', error: null };

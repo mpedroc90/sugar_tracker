@@ -17,7 +17,7 @@
           outline
           icon="schedule"
           color="primary"
-          :label="time"
+          :label="whenLabel"
           data-test="time-chip"
           @click="timeDialog = true"
         />
@@ -164,6 +164,28 @@
               data-test="meal-glucose"
               @keyup.enter="mealNext"
             />
+            <div class="row q-col-gutter-sm q-mt-sm">
+              <div class="col-7">
+                <q-input
+                  v-model="date"
+                  type="date"
+                  label="Date"
+                  stack-label
+                  outlined
+                  data-test="meal-date"
+                />
+              </div>
+              <div class="col-5">
+                <q-input
+                  v-model="time"
+                  type="time"
+                  label="Time"
+                  stack-label
+                  outlined
+                  data-test="meal-time"
+                />
+              </div>
+            </div>
           </q-step>
           <q-step :name="2" title="Carbs" icon="restaurant" :done="mealStep > 2">
             <div class="text-h5 text-weight-bold q-mb-sm" data-test="meal-ke-total">
@@ -302,7 +324,7 @@
                 {{ result.dose.total }} <span class="text-h6">IE</span>
               </div>
               <div class="text-caption q-mt-xs">
-                Blood {{ glucose === '' ? '—' : glucose }} · {{ keTotal }} KE · {{ time }}
+                Blood {{ glucose === '' ? '—' : glucose }} · {{ keTotal }} KE · {{ whenLabel }}
               </div>
               <q-banner
                 v-for="w in result.dose.warnings"
@@ -399,11 +421,12 @@
     <q-dialog v-model="timeDialog" position="bottom">
       <q-card class="sheet">
         <q-card-section>
-          <div class="text-h6">Time of meal</div>
+          <div class="text-h6">Date and time</div>
+          <q-input v-model="date" type="date" outlined class="q-mt-sm" data-test="date" />
           <q-input v-model="time" type="time" outlined class="q-mt-sm" data-test="time" />
         </q-card-section>
         <q-card-actions class="q-px-md q-pb-md">
-          <q-btn flat no-caps label="Now" data-test="time-now" @click="time = nowAsTime()" />
+          <q-btn flat no-caps label="Now" data-test="time-now" @click="setNow" />
           <q-space />
           <q-btn unelevated no-caps size="lg" color="primary" label="Done" v-close-popup />
         </q-card-actions>
@@ -425,6 +448,7 @@ import {
   bandsToWindows,
   hourFromTime,
   nowAsTime,
+  todayAsDate,
 } from '@/lib/schedule';
 
 const STORAGE_KEY = 'sugar-tracker:settings:v2';
@@ -463,6 +487,14 @@ const glucose = ref<number | ''>('');
 const applyCorrection = ref(true);
 const keEntries = ref<number[]>([]);
 const time = ref(nowAsTime());
+const date = ref(todayAsDate());
+const whenLabel = computed(() =>
+  date.value === todayAsDate() || !date.value ? time.value : `${date.value} ${time.value}`,
+);
+function setNow() {
+  time.value = nowAsTime();
+  date.value = todayAsDate();
+}
 
 const keTotal = computed(() => Number(keEntries.value.reduce((a, b) => a + b, 0).toFixed(2)));
 
@@ -478,7 +510,6 @@ function reset() {
   keEntries.value = [];
   applyCorrection.value = true;
   resetFactors();
-  time.value = nowAsTime();
 }
 
 function resetFactors() {
@@ -512,6 +543,7 @@ async function saveGlucose() {
   glucose.value = parseNum(glucoseDraft.value);
   const err = await recordMeal();
   reset();
+  if (!err) setNow();
   if (err) {
     glucoseError.value = err;
     return;
@@ -613,6 +645,7 @@ const fmt = (n: number) => Number(n.toFixed(2));
 // --- Records: saved per patient, in memory for "This device". ---
 interface Meal {
   id: string;
+  date?: string;
   time: string;
   glucose: number | '';
   ke: number;
@@ -673,6 +706,7 @@ async function recordMeal(): Promise<string | null> {
   const r = result.value;
   if (!r.ok) return r.error;
   const entry = {
+    date: date.value,
     time: time.value,
     glucose: glucose.value,
     ke: keTotal.value,
@@ -728,6 +762,7 @@ const mealGlucoseOk = computed(
 
 function openMeal() {
   reset();
+  setNow();
   saveError.value = '';
   mealGlucose.value = '';
   keDraft.value = '';
@@ -751,6 +786,7 @@ async function saveMeal() {
   }
   mealDialog.value = false;
   reset();
+  setNow();
 }
 </script>
 

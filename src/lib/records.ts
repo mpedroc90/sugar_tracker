@@ -16,7 +16,9 @@ export interface RecordRow {
 
 export interface NewRecord {
   patientId: string;
-  /** 'HH:MM' on the chosen day. */
+  /** 'YYYY-MM-DD'. Omit to guess the day from the time. */
+  date?: string;
+  /** 'HH:MM'. */
   time: string;
   glucose: number | '';
   ke: number;
@@ -37,7 +39,12 @@ const unwrap = <T>({ data, error }: { data: T | null; error: { message: string }
  * 'HH:MM' -> full timestamp. The time chip has no date, so a time more than an hour ahead of
  * now is taken as yesterday (e.g. 23:30 entered at 00:10).
  */
-export function timeToDate(hhmm: string, now = new Date()): Date {
+export function timeToDate(hhmm: string, now = new Date(), date?: string): Date {
+  if (date) {
+    const [y, mo, da] = date.split('-').map(Number);
+    const [h, m] = hhmm.split(':').map(Number);
+    return new Date(y ?? 0, (mo ?? 1) - 1, da ?? 1, h ?? 0, m ?? 0, 0, 0);
+  }
   const [h, m] = hhmm.split(':').map(Number);
   const d = new Date(now);
   d.setHours(h ?? 0, m ?? 0, 0, 0);
@@ -93,7 +100,7 @@ export async function addRecord(r: NewRecord, now = new Date()): Promise<string>
   return unwrap(
     await supabase.rpc('add_meal', {
       p_patient_id: r.patientId,
-      p_eaten_at: timeToDate(r.time, now).toISOString(),
+      p_eaten_at: timeToDate(r.time, now, r.date).toISOString(),
       p_ke: r.ke,
       p_glucose: r.glucose === '' ? null : r.glucose,
       p_dose_total: r.total,

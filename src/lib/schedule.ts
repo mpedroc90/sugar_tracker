@@ -18,6 +18,10 @@ export const hourFromTime = (hhmm: string): number => {
 export const nowAsTime = (d = new Date()): string =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
+/** Local date as 'YYYY-MM-DD', the value format of <input type="date">. */
+export const todayAsDate = (d = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const hhmm = (hour: number): string => `${String(hour % 24).padStart(2, '0')}:00`;
 
 /** Band start hours + factors -> time windows. The last window wraps to the first start. */
