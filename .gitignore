@@ -27,3 +27,6 @@ yarn-error.log*
 
 # but keep the example
 !.env.example
+
+# Supabase CLI link state (prettier reads this file)
+supabase/.temp
