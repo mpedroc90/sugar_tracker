@@ -17,3 +17,16 @@ export const hourFromTime = (hhmm: string): number => {
 
 export const nowAsTime = (d = new Date()): string =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+const hhmm = (hour: number): string => `${String(hour % 24).padStart(2, '0')}:00`;
+
+/** Band start hours + factors -> time windows. The last window wraps to the first start. */
+export const bandsToWindows = (
+  starts: readonly number[],
+  factors: number[],
+): { time_start: string; time_end: string; factor: number }[] =>
+  starts.map((from, i) => ({
+    time_start: hhmm(from),
+    time_end: hhmm(starts[(i + 1) % starts.length]!),
+    factor: factors[i] ?? NaN,
+  }));

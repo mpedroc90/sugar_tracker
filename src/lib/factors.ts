@@ -43,3 +43,20 @@ export function validateWindows(rows: FactorRow[]): string | null {
   }
   return null;
 }
+
+/**
+ * Factor of the window containing `hhmm`, or null when no window covers it.
+ * Windows are half-open [start, end) and may cross midnight.
+ */
+export function factorForTime(
+  rows: { time_start: string; time_end: string; factor: number }[],
+  hhmm: string,
+): number | null {
+  const t = toMinutes(hhmm);
+  for (const r of rows) {
+    if (intervals(r.time_start, r.time_end).some(([a, b]) => t >= a && t < b)) {
+      return Number(r.factor);
+    }
+  }
+  return null;
+}

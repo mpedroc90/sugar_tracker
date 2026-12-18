@@ -2,12 +2,19 @@
 import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/lib/auth';
+import { useSelectedPatient } from '@/lib/selectedPatient';
 
 const route = useRoute();
 const router = useRouter();
 const { session, signOut } = useAuth();
 
 const drawer = ref(false);
+const { patients, patientId, source, label, choose, pickerOpen } = useSelectedPatient();
+
+function openPicker() {
+  drawer.value = false;
+  pickerOpen.value = true;
+}
 
 const links = [
   { to: '/', label: 'Calculator', icon: 'calculate' },
@@ -62,6 +69,17 @@ async function onSignOut() {
         </q-list>
 
         <q-separator />
+        <q-list>
+          <q-item clickable data-test="select-patient" @click="openPicker">
+            <q-item-section avatar><q-icon name="swap_horiz" /></q-item-section>
+            <q-item-section>
+              <q-item-label caption>Patient</q-item-label>
+              <q-item-label data-test="patient-label">{{ label }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+
+        <q-separator />
         <q-list class="safe-bottom">
           <q-item v-if="session" clickable data-test="sign-out" @click="onSignOut">
             <q-item-section avatar><q-icon name="logout" /></q-item-section>
@@ -80,6 +98,46 @@ async function onSignOut() {
       </div>
     </q-drawer>
 
+    <q-dialog v-model="pickerOpen" position="bottom">
+      <q-card class="sheet">
+        <q-card-section class="q-pb-none">
+          <div class="text-h6">Calculate for</div>
+        </q-card-section>
+        <q-list>
+          <q-item
+            v-close-popup
+            clickable
+            :active="source === 'local'"
+            data-test="patient-local"
+            @click="choose(null)"
+          >
+            <q-item-section avatar><q-icon name="smartphone" /></q-item-section>
+            <q-item-section>
+              <q-item-label>This device</q-item-label>
+              <q-item-label caption>Factors stored on this phone</q-item-label>
+            </q-item-section>
+          </q-item>
+          <q-item
+            v-for="p in patients"
+            :key="p.id"
+            v-close-popup
+            clickable
+            :active="source === 'patient' && patientId === p.id"
+            data-test="patient-option"
+            @click="choose(p.id)"
+          >
+            <q-item-section avatar><q-icon name="person" /></q-item-section>
+            <q-item-section>{{ p.name }}</q-item-section>
+          </q-item>
+          <q-item v-if="!session" v-close-popup to="/login" clickable>
+            <q-item-section avatar><q-icon name="login" /></q-item-section>
+            <q-item-section>Sign in to use a patient's factors</q-item-section>
+          </q-item>
+        </q-list>
+        <div class="safe-bottom" />
+      </q-card>
+    </q-dialog>
+
     <q-page-container>
       <router-view />
     </q-page-container>
@@ -89,5 +147,9 @@ async function onSignOut() {
 <style scoped>
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+.sheet {
+  width: 100%;
+  max-width: 480px;
 }
 </style>

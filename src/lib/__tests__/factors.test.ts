@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trimTime, validateWindows } from '../factors';
+import { factorForTime, trimTime, validateWindows } from '../factors';
 
 const row = (time_start: string, time_end: string, factor: number | '' = 1) => ({
   time_start,
@@ -38,5 +38,24 @@ describe('trimTime', () => {
   it('drops seconds', () => {
     expect(trimTime('06:00:00')).toBe('06:00');
     expect(trimTime('06:00')).toBe('06:00');
+  });
+});
+
+describe('factorForTime', () => {
+  const rows = [
+    { time_start: '06:00:00', time_end: '21:00:00', factor: 12 },
+    { time_start: '21:00:00', time_end: '06:00:00', factor: 10 },
+  ];
+
+  it('picks the window containing the time, including past midnight', () => {
+    expect(factorForTime(rows, '06:00')).toBe(12);
+    expect(factorForTime(rows, '20:59')).toBe(12);
+    expect(factorForTime(rows, '21:00')).toBe(10);
+    expect(factorForTime(rows, '02:30')).toBe(10);
+  });
+
+  it('returns null for a gap', () => {
+    expect(factorForTime([rows[0]!], '23:00')).toBeNull();
+    expect(factorForTime([], '12:00')).toBeNull();
   });
 });

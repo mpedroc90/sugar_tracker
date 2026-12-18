@@ -10,6 +10,12 @@ const signOut = vi.fn();
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ session, signOut }) }));
 
+vi.mock('@/lib/patients', () => ({
+  listPatients: vi.fn().mockResolvedValue([]),
+  getSettings: vi.fn(),
+  listFactors: vi.fn(),
+}));
+
 import MainLayout from '../MainLayout.vue';
 
 const passthrough = { template: '<div><slot /></div>' };
@@ -25,6 +31,9 @@ const mountLayout = () =>
         QToolbar: passthrough,
         QToolbarTitle: passthrough,
         QDrawer: passthrough,
+        QDialog: passthrough,
+        QCard: passthrough,
+        QCardSection: passthrough,
         QList: passthrough,
         QItem: item,
         QItemSection: passthrough,
@@ -46,6 +55,13 @@ beforeEach(() => {
 });
 
 describe('MainLayout menu', () => {
+  it('has a menu entry that opens the patient picker', async () => {
+    const wrapper = mountLayout();
+    expect(wrapper.get('[data-test="patient-label"]').text()).toBe('This device');
+    await wrapper.get('[data-test="select-patient"]').trigger('click');
+    expect(wrapper.find('[data-test="patient-local"]').exists()).toBe(true);
+  });
+
   it('has links to calculator and patients', () => {
     const w = mountLayout();
     const text = w.findAll('[data-test="nav-link"]').map((l) => l.text());
