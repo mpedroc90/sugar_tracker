@@ -9,6 +9,10 @@
   "scripts": {
     "lint": "eslint -c ./eslint.config.js \"./src*/**/*.{ts,js,cjs,mjs,vue}\" && prettier --check \"**/*.{js,ts,vue,css,scss,html,md,json}\" --ignore-path .gitignore",
     "dev": "quasar dev -m pwa",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:status": "supabase status",
     "build": "quasar build -m pwa",
     "typecheck": "vue-tsc --noEmit",
     "postinstall": "quasar prepare --silent",
@@ -17,6 +21,7 @@
   },
   "dependencies": {
     "@quasar/extras": "^2.1.0",
+    "@supabase/supabase-js": "^2.120.1",
     "quasar": "^2.36.0",
     "vue": "^3.5.22",
     "vue-router": "^5.0.6"
@@ -36,6 +41,7 @@
     "happy-dom": "^21.0.4",
     "postcss": "^8.5.8",
     "prettier": "^3.8.1",
+    "supabase": "^3.7.0",
     "typescript": "^6.0.0",
     "vite-plugin-checker": "^0.14.5",
     "vitest": "^5.1.2",
