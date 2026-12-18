@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/lib/auth';
 
 const router = useRouter();
+const route = useRoute();
+
+// Only follow same-app paths, never external URLs.
+const redirectTarget = (): string => {
+  const r = route.query.redirect;
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/';
+};
 const { signIn, signUp } = useAuth();
 
 const mode = ref<'signin' | 'signup'>('signin');
@@ -21,11 +28,11 @@ async function submit() {
     if (mode.value === 'signin') {
       const { error: err } = await signIn(email.value, password.value);
       if (err) throw err;
-      await router.push('/');
+      await router.push(redirectTarget());
     } else {
       const { data, error: err } = await signUp(email.value, password.value);
       if (err) throw err;
-      if (data.session) await router.push('/');
+      if (data.session) await router.push(redirectTarget());
       else info.value = 'Check your email to confirm your account, then sign in.';
     }
   } catch (e) {
