@@ -125,6 +125,13 @@ onMounted(() => {
             <q-btn
               flat
               no-caps
+              label="Settings"
+              :to="`/patients/${p.id}/settings`"
+              data-test="settings"
+            />
+            <q-btn
+              flat
+              no-caps
               color="primary"
               label="Invite"
               :loading="inviting === p.id"
