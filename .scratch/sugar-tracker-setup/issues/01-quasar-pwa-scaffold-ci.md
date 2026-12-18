@@ -8,6 +8,7 @@
 
 - [ ] App starts in dev mode and renders the placeholder home page in an app layout
 - [ ] Production PWA build succeeds
-- [ ] Lint and at least one passing unit test are wired to npm scripts
-- [ ] CI runs lint, unit tests and build on every PR and passes
-- [ ] README documents install, dev, test and build commands
+- [ ] pnpm is the package manager: lockfile `pnpm-lock.yaml` committed, no npm/yarn lockfiles, `packageManager` field pinned
+- [ ] Lint and at least one passing unit test are wired to package scripts runnable with `pnpm`
+- [ ] CI installs with pnpm (frozen lockfile), runs lint, unit tests and build on every PR and passes
+- [ ] README documents pnpm install, dev, test and build commands
