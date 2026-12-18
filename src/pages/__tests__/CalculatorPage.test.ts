@@ -12,6 +12,13 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/patients', () => api);
 
+const rec = vi.hoisted(() => ({
+  listRecords: vi.fn(),
+  addRecord: vi.fn(),
+  deleteRecord: vi.fn(),
+}));
+vi.mock('@/lib/records', () => rec);
+
 import { _resetSelectedPatient } from '@/lib/selectedPatient';
 import CalculatorPage from '../CalculatorPage.vue';
 
@@ -60,6 +67,7 @@ describe('CalculatorPage', () => {
     localStorage.clear();
     session.value = null;
     vi.clearAllMocks();
+    rec.listRecords.mockResolvedValue([]);
     _resetSelectedPatient();
   });
 
@@ -94,9 +102,62 @@ describe('CalculatorPage', () => {
     await wrapper.findAll('[data-test="meal-ke-quick"]')[2]!.trigger('click'); // +2 KE
     await wrapper.get('[data-test="meal-next"]').trigger('click'); // -> carbs
     await wrapper.get('[data-test="meal-next"]').trigger('click'); // -> dose
+    rec.listRecords.mockResolvedValue([
+      {
+        id: 'm1',
+        time: '12:00',
+        glucose: '',
+        ke: 2,
+        total: 2,
+        carbDose: 2,
+        correctionDose: 0,
+        keFactor: 1,
+        correctionFactor: 10,
+      },
+    ]);
     await wrapper.get('[data-test="meal-save"]').trigger('click');
+    await flushPromises();
     expect(wrapper.get('[data-test="patient-chip"]').text()).toContain('Kid');
+    // saved to the database with the factors from the patient settings
+    expect(rec.addRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: 'p1',
+        ke: 2,
+        total: 2,
+        keFactor: 1,
+        correctionFactor: 10,
+        correctionApplied: true,
+      }),
+    );
     expect(wrapper.get('[data-test="total"]').text()).toContain('2'); // 2 KE x factor 1
+  });
+
+  it('loads saved records for the patient and removes one through the api', async () => {
+    session.value = { user: { id: 'u1' } };
+    api.listPatients.mockResolvedValue([{ id: 'p1', name: 'Kid' }]);
+    api.getSettings.mockResolvedValue({ correction_target: 6, max_correction: 2 });
+    api.listFactors.mockResolvedValue([{ time_start: '00:00', time_end: '23:59', factor: 1 }]);
+    rec.listRecords.mockResolvedValue([
+      {
+        id: 'm1',
+        time: '08:00',
+        glucose: 7,
+        ke: 3,
+        total: 3.5,
+        carbDose: 3,
+        correctionDose: 0.5,
+        keFactor: 1,
+        correctionFactor: 10,
+      },
+    ]);
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(rec.listRecords).toHaveBeenCalledWith('p1');
+    expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(1);
+    await wrapper.get('[data-test="meal-remove"]').trigger('click');
+    await flushPromises();
+    expect(rec.deleteRecord).toHaveBeenCalledWith('m1');
+    expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(0);
   });
 
   it('errors when the patient has no factor for the time', async () => {

@@ -30,6 +30,13 @@
         </q-card-section>
       </q-card>
 
+      <div v-if="loadingRecords" class="text-caption text-grey-7" data-test="records-loading">
+        Loading records…
+      </div>
+      <div v-if="recordsError" class="text-negative" data-test="records-error">
+        {{ recordsError }}
+      </div>
+
       <q-card v-if="meals.length" flat bordered>
         <q-markup-table flat dense separator="horizontal" data-test="meals-table">
           <thead>
@@ -42,7 +49,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(m, i) in meals" :key="i" data-test="meal-row">
+            <tr v-for="m in meals" :key="m.id" data-test="meal-row">
               <td class="text-left">{{ m.time }}</td>
               <td class="text-right">{{ m.glucose === '' ? '—' : m.glucose }}</td>
               <td class="text-right">{{ m.ke }}</td>
@@ -56,18 +63,25 @@
                   icon="close"
                   aria-label="Remove meal"
                   data-test="meal-remove"
-                  @click="meals.splice(i, 1)"
+                  @click="removeMeal(m)"
                 />
               </td>
             </tr>
           </tbody>
         </q-markup-table>
-        <div class="text-caption text-grey-7 q-pa-sm">Cleared when you close the app.</div>
+        <div class="text-caption text-grey-7 q-pa-sm" data-test="records-note">
+          {{
+            persisted
+              ? 'Saved for this patient. Showing the last 24 hours.'
+              : 'Cleared when you close the app. Choose a patient to save records.'
+          }}
+        </div>
       </q-card>
 
       <div class="text-caption text-grey-7" data-test="disclaimer">
         Estimate only. Not medical advice. Factors must come from your care team. Always check the
-        dose before injecting. Nothing here is saved.
+        dose before injecting.
+        {{ persisted ? 'Records are saved for this patient.' : 'Nothing here is saved.' }}
       </div>
     </div>
 
@@ -300,6 +314,9 @@
               >
             </div>
             <div v-else class="text-negative">{{ result.error }}</div>
+            <div v-if="saveError" class="text-negative q-mt-sm" data-test="save-error">
+              {{ saveError }}
+            </div>
           </q-step>
           <template #navigation>
             <q-stepper-navigation class="row">
@@ -329,7 +346,8 @@
                 no-caps
                 color="primary"
                 label="Add to table"
-                :disable="!result.ok"
+                :disable="!result.ok || saving"
+                :loading="saving"
                 data-test="meal-save"
                 @click="saveMeal"
               />
@@ -368,7 +386,8 @@
             size="lg"
             color="red-7"
             label="Done"
-            :disable="!glucoseDraftValid"
+            :disable="!glucoseDraftValid || saving"
+            :loading="saving"
             data-test="glucose-done"
             @click="saveGlucose"
           />
@@ -396,7 +415,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { factorForTime } from '@/lib/factors';
-import { calculateDose, type DoseResult } from '@/lib/insulin';
+import { HIGH_GLUCOSE_MMOL, LOW_GLUCOSE_MMOL, calculateDose, type DoseResult } from '@/lib/insulin';
+import { addRecord, deleteRecord, listRecords } from '@/lib/records';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { useSelectedPatient } from '@/lib/selectedPatient';
 import {
@@ -434,6 +454,9 @@ const local = loadLocal();
 const { factors: pf, loadError, source, patientId, label, pickerOpen } = useSelectedPatient();
 
 watch(patientId, () => resetFactors());
+
+// Records are saved only for a patient; "This device" keeps them in memory.
+const persisted = computed(() => source.value === 'patient' && !!patientId.value);
 
 // --- Inputs. Never persisted. ---
 const glucose = ref<number | ''>('');
@@ -483,11 +506,11 @@ function openGlucose() {
   glucoseDialog.value = true;
 }
 // Track blood on its own saves a record with no carbs (correction only).
-function saveGlucose() {
-  if (!glucoseDraftValid.value) return;
+async function saveGlucose() {
+  if (!glucoseDraftValid.value || saving.value) return;
   reset();
   glucose.value = parseNum(glucoseDraft.value);
-  const err = recordMeal();
+  const err = await recordMeal();
   reset();
   if (err) {
     glucoseError.value = err;
@@ -587,31 +610,110 @@ const result = computed<Result>(() => {
 
 const fmt = (n: number) => Number(n.toFixed(2));
 
-// --- Add meal wizard. Rows live in memory only. ---
+// --- Records: saved per patient, in memory for "This device". ---
 interface Meal {
+  id: string;
   time: string;
   glucose: number | '';
   ke: number;
-  dose: DoseResult;
+  dose: Pick<DoseResult, 'total' | 'carbDose' | 'correctionDose' | 'warnings'>;
   keFactor: number;
   correctionFactor: number;
 }
 const meals = ref<Meal[]>([]);
 const lastMeal = computed(() => meals.value[meals.value.length - 1] ?? null);
+const loadingRecords = ref(false);
+const recordsError = ref('');
+const saving = ref(false);
+const saveError = ref('');
+let localId = 0;
+
+function glucoseWarnings(g: number | ''): string[] {
+  if (g === '') return [];
+  if (g < LOW_GLUCOSE_MMOL) return ['Glucose was low (under 3.9 mmol/L).'];
+  if (g > HIGH_GLUCOSE_MMOL) return ['Glucose was high (over 13.9 mmol/L).'];
+  return [];
+}
+
+async function loadRecords() {
+  recordsError.value = '';
+  const id = patientId.value;
+  if (!persisted.value || !id) {
+    meals.value = [];
+    return;
+  }
+  loadingRecords.value = true;
+  try {
+    const rows = await listRecords(id);
+    if (id !== patientId.value) return; // patient changed while loading
+    meals.value = rows.map((r) => ({
+      id: r.id,
+      time: r.time,
+      glucose: r.glucose,
+      ke: r.ke,
+      dose: {
+        total: r.total,
+        carbDose: r.carbDose,
+        correctionDose: r.correctionDose,
+        warnings: glucoseWarnings(r.glucose),
+      },
+      keFactor: r.keFactor,
+      correctionFactor: r.correctionFactor,
+    }));
+  } catch (e) {
+    recordsError.value = e instanceof Error ? e.message : 'Could not load records';
+  } finally {
+    loadingRecords.value = false;
+  }
+}
+watch([persisted, patientId], () => void loadRecords(), { immediate: true });
 
 /** Saves the current inputs as a record. Returns an error message, or null on success. */
-function recordMeal(): string | null {
+async function recordMeal(): Promise<string | null> {
   const r = result.value;
   if (!r.ok) return r.error;
-  meals.value.push({
+  const entry = {
     time: time.value,
     glucose: glucose.value,
     ke: keTotal.value,
-    dose: r.dose,
     keFactor: r.keFactor,
     correctionFactor: r.correctionFactor,
-  });
+  };
+  if (persisted.value && patientId.value) {
+    saving.value = true;
+    try {
+      await addRecord({
+        patientId: patientId.value,
+        ...entry,
+        total: r.dose.total,
+        carbDose: r.dose.carbDose,
+        correctionDose: r.dose.correctionDose,
+        correctionApplied: applyCorrection.value,
+      });
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not save the record';
+    } finally {
+      saving.value = false;
+    }
+    await loadRecords();
+    return null;
+  }
+  meals.value.push({ id: `local-${localId++}`, ...entry, dose: r.dose });
   return null;
+}
+
+async function removeMeal(m: Meal) {
+  recordsError.value = '';
+  if (!persisted.value) {
+    meals.value = meals.value.filter((x) => x.id !== m.id);
+    return;
+  }
+  try {
+    await deleteRecord(m.id);
+    meals.value = meals.value.filter((x) => x.id !== m.id);
+  } catch (e) {
+    recordsError.value = e instanceof Error ? e.message : 'Could not remove the record';
+  }
 }
 const chartPoints = computed(() =>
   meals.value.flatMap((m) => (m.glucose === '' ? [] : [{ time: m.time, value: m.glucose }])),
@@ -626,6 +728,7 @@ const mealGlucoseOk = computed(
 
 function openMeal() {
   reset();
+  saveError.value = '';
   mealGlucose.value = '';
   keDraft.value = '';
   mealStep.value = 1;
@@ -638,8 +741,14 @@ function mealNext() {
   }
   mealStep.value++;
 }
-function saveMeal() {
-  if (recordMeal()) return;
+async function saveMeal() {
+  if (saving.value) return;
+  saveError.value = '';
+  const err = await recordMeal();
+  if (err) {
+    saveError.value = err;
+    return;
+  }
   mealDialog.value = false;
   reset();
 }
