@@ -23,74 +23,6 @@
         />
       </div>
 
-      <!-- Blood sugar -->
-      <q-card flat bordered class="cursor-pointer" data-test="glucose-card" @click="openGlucose">
-        <q-card-section class="row items-center no-wrap">
-          <div class="col">
-            <div class="text-caption text-grey-7">Blood sugar</div>
-            <div class="text-h4 text-weight-bold" :class="glucoseClass" data-test="glucose-value">
-              {{ glucose === '' ? '—' : glucose }}
-              <span class="text-subtitle1 text-grey-7">mmol/L</span>
-            </div>
-          </div>
-          <div v-if="glucose === ''" class="text-caption text-grey-6">Tap to track</div>
-        </q-card-section>
-        <q-card-actions v-if="glucose !== ''" class="q-px-md q-pt-none" @click.stop>
-          <q-toggle
-            v-model="applyCorrection"
-            label="Apply correction"
-            data-test="apply-correction"
-          />
-          <q-space />
-          <q-btn
-            flat
-            dense
-            no-caps
-            color="grey-7"
-            label="Clear"
-            data-test="clear-glucose"
-            @click="glucose = ''"
-          />
-        </q-card-actions>
-      </q-card>
-
-      <!-- KE -->
-      <q-card flat bordered>
-        <q-card-section class="row items-center no-wrap">
-          <div class="col">
-            <div class="text-caption text-grey-7">Carbs</div>
-            <div class="text-h4 text-weight-bold" data-test="ke-value">
-              {{ keTotal }} <span class="text-subtitle1 text-grey-7">KE</span>
-            </div>
-          </div>
-          <q-btn
-            unelevated
-            no-caps
-            size="lg"
-            color="teal-7"
-            icon="add"
-            label="Add KE"
-            class="action-btn"
-            no-wrap
-            data-test="add-ke"
-            @click="openKe"
-          />
-        </q-card-section>
-        <q-card-section v-if="keEntries.length" class="q-pt-none row items-center q-gutter-xs">
-          <q-chip
-            v-for="(e, i) in keEntries"
-            :key="i"
-            removable
-            dense
-            color="teal-1"
-            text-color="teal-10"
-            :label="`+${e}`"
-            data-test="ke-entry"
-            @remove="keEntries.splice(i, 1)"
-          />
-        </q-card-section>
-      </q-card>
-
       <q-card v-if="chartPoints.length" flat bordered>
         <q-card-section class="q-pb-none text-subtitle2">Blood sugar (mmol/L)</q-card-section>
         <q-card-section class="q-pt-sm">
@@ -114,7 +46,7 @@
               <td class="text-left">{{ m.time }}</td>
               <td class="text-right">{{ m.glucose === '' ? '—' : m.glucose }}</td>
               <td class="text-right">{{ m.ke }}</td>
-              <td class="text-right text-weight-bold">{{ m.dose === null ? '—' : m.dose }}</td>
+              <td class="text-right text-weight-bold">{{ m.dose.total }}</td>
               <td class="text-right">
                 <q-btn
                   flat
@@ -132,88 +64,6 @@
         </q-markup-table>
         <div class="text-caption text-grey-7 q-pa-sm">Cleared when you close the app.</div>
       </q-card>
-
-      <q-expansion-item label="More" icon="tune" header-class="text-subtitle1">
-        <q-card flat bordered>
-          <q-card-section class="q-gutter-y-sm">
-            <q-input
-              v-model.number="insulinOnBoard"
-              type="number"
-              inputmode="decimal"
-              label="Insulin on board (IE)"
-              outlined
-              min="0"
-              step="0.1"
-              data-test="iob"
-            />
-            <template v-if="source === 'local'">
-              <div class="text-subtitle2 q-pt-sm">KE factors (IE per 1 KE)</div>
-              <q-input
-                v-for="(label, i) in KE_BAND_LABELS"
-                :key="label"
-                v-model.number="local.keFactors[i]"
-                type="number"
-                inputmode="decimal"
-                :label="`${label} h`"
-                outlined
-                dense
-                step="0.1"
-                :data-test="`ke-factor-${i}`"
-              />
-              <div class="text-subtitle2 q-pt-sm">Correction factor (1 IE lowers by … mmol/L)</div>
-              <q-input
-                v-for="(label, i) in CORRECTION_BAND_LABELS"
-                :key="label"
-                v-model.number="local.correctionFactors[i]"
-                type="number"
-                inputmode="decimal"
-                :label="label"
-                outlined
-                dense
-                step="0.1"
-                :data-test="`correction-factor-${i}`"
-              />
-              <q-input
-                v-model.number="local.target"
-                type="number"
-                inputmode="decimal"
-                label="Correction target (mmol/L)"
-                outlined
-                dense
-                step="0.1"
-                data-test="target"
-              />
-              <q-input
-                v-model.number="local.maxCorrection"
-                type="number"
-                inputmode="decimal"
-                label="Max correction (IE)"
-                outlined
-                dense
-                step="0.1"
-                data-test="max-correction"
-              />
-              <q-select
-                v-model="local.step"
-                :options="[0.1, 0.5, 1]"
-                label="Round to (IE)"
-                outlined
-                dense
-                data-test="step"
-              />
-            </template>
-            <q-select
-              v-else
-              v-model="step"
-              :options="[0.1, 0.5, 1]"
-              label="Round to (IE)"
-              outlined
-              dense
-              data-test="step"
-            />
-          </q-card-section>
-        </q-card>
-      </q-expansion-item>
 
       <div class="text-caption text-grey-7" data-test="disclaimer">
         Estimate only. Not medical advice. Factors must come from your care team. Always check the
@@ -249,31 +99,21 @@
           :class="result.ok ? 'bg-teal-1' : 'bg-red-1'"
           data-test="result"
         >
-          <q-card-section v-if="result.ok" class="q-pb-sm">
-            <div class="row items-center no-wrap">
-              <div class="col">
-                <div class="text-caption">Suggested dose</div>
-                <div class="text-h3 text-weight-bold" data-test="total">
-                  {{ result.dose.total }} <span class="text-h6">IE</span>
-                </div>
-              </div>
-              <q-btn
-                flat
-                round
-                icon="restart_alt"
-                aria-label="Reset"
-                data-test="reset"
-                @click="reset"
-              />
+          <q-card-section v-if="result.ok && lastMeal" class="q-pb-sm">
+            <div class="text-caption">Last record · {{ lastMeal.time }}</div>
+            <div class="text-h3 text-weight-bold" data-test="total">
+              {{ lastMeal.dose.total }} <span class="text-h6">IE</span>
             </div>
-            <div class="text-caption q-mt-xs" data-test="breakdown">
-              KE {{ fmt(result.dose.carbDose) }} (× {{ result.keFactor }}) · correction
-              {{ fmt(result.dose.correctionDose) }} · on board −{{
-                fmt(result.dose.insulinOnBoard)
-              }}
+            <div class="text-caption q-mt-xs" data-test="inputs">
+              Blood {{ lastMeal.glucose === '' ? '—' : `${lastMeal.glucose} mmol/L` }} ·
+              {{ lastMeal.ke }} KE
+            </div>
+            <div class="text-caption" data-test="breakdown">
+              KE {{ fmt(lastMeal.dose.carbDose) }} (× {{ lastMeal.keFactor }}) · correction
+              {{ fmt(lastMeal.dose.correctionDose) }}
             </div>
             <q-banner
-              v-for="w in result.dose.warnings"
+              v-for="w in lastMeal.dose.warnings"
               :key="w"
               dense
               rounded
@@ -281,6 +121,10 @@
               data-test="warning"
               >{{ w }}</q-banner
             >
+          </q-card-section>
+          <q-card-section v-else-if="result.ok" class="q-pb-sm text-grey-8" data-test="empty">
+            <div class="text-subtitle1">No records yet</div>
+            <div class="text-caption">Track blood or add a meal with the buttons above.</div>
           </q-card-section>
           <q-card-section v-else class="text-negative" data-test="error">
             {{ result.error }}
@@ -440,7 +284,7 @@
           <q-step :name="3" title="Dose" icon="vaccines">
             <div v-if="result.ok" class="text-center" data-test="meal-summary">
               <div class="text-caption">Suggested dose</div>
-              <div class="text-h3 text-weight-bold">
+              <div class="text-h3 text-weight-bold" data-test="meal-total">
                 {{ result.dose.total }} <span class="text-h6">IE</span>
               </div>
               <div class="text-caption q-mt-xs">
@@ -511,6 +355,9 @@
             data-test="glucose-input"
             @keyup.enter="saveGlucose"
           />
+          <div v-if="glucoseError" class="text-negative q-mt-sm" data-test="glucose-error">
+            {{ glucoseError }}
+          </div>
         </q-card-section>
         <q-card-actions class="q-px-md q-pb-md">
           <q-btn flat no-caps label="Cancel" v-close-popup />
@@ -525,55 +372,6 @@
             data-test="glucose-done"
             @click="saveGlucose"
           />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
-
-    <!-- Add KE -->
-    <q-dialog v-model="keDialog" position="bottom">
-      <q-card class="sheet">
-        <q-card-section>
-          <div class="text-h6">Add KE</div>
-          <div class="row q-gutter-sm q-mt-xs">
-            <q-btn
-              v-for="n in KE_QUICK"
-              :key="n"
-              unelevated
-              no-caps
-              size="lg"
-              color="teal-1"
-              text-color="teal-10"
-              :label="`+${n}`"
-              data-test="ke-quick"
-              @click="addKe(n)"
-            />
-          </div>
-          <q-input
-            v-model="keDraft"
-            type="text"
-            inputmode="decimal"
-            label="Other amount (KE)"
-            outlined
-            class="q-mt-md"
-            data-test="ke-input"
-            @keyup.enter="addKe(Number(keDraft.replace(',', '.')))"
-          >
-            <template #append>
-              <q-btn
-                flat
-                round
-                icon="add_circle"
-                color="teal-7"
-                aria-label="Add amount"
-                :disable="!keDraftValid"
-                data-test="ke-draft-add"
-                @click="addKe(Number(keDraft.replace(',', '.')))"
-              />
-            </template>
-          </q-input>
-        </q-card-section>
-        <q-card-actions class="q-px-md q-pb-md">
-          <q-btn unelevated no-caps size="lg" color="teal-7" label="Done" v-close-popup />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -596,15 +394,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { factorForTime } from '@/lib/factors';
 import { calculateDose, type DoseResult } from '@/lib/insulin';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { useSelectedPatient } from '@/lib/selectedPatient';
 import {
-  CORRECTION_BAND_LABELS,
   CORRECTION_BAND_STARTS,
-  KE_BAND_LABELS,
   KE_BAND_STARTS,
   bandsToWindows,
   hourFromTime,
@@ -632,8 +428,7 @@ function loadLocal() {
   }
 }
 
-const local = reactive(loadLocal());
-watch(local, (s) => localStorage.setItem(STORAGE_KEY, JSON.stringify(s)), { deep: true });
+const local = loadLocal();
 
 // --- Patient factors (chosen from the menu) ---
 const { factors: pf, loadError, source, patientId, label, pickerOpen } = useSelectedPatient();
@@ -645,17 +440,8 @@ const glucose = ref<number | ''>('');
 const applyCorrection = ref(true);
 const keEntries = ref<number[]>([]);
 const time = ref(nowAsTime());
-const insulinOnBoard = ref<number | ''>(0);
-const step = ref(0.5);
 
 const keTotal = computed(() => Number(keEntries.value.reduce((a, b) => a + b, 0).toFixed(2)));
-
-const glucoseClass = computed(() => {
-  if (glucose.value === '') return 'text-grey-6';
-  if (glucose.value < 3.9) return 'text-negative';
-  if (glucose.value > 13.9) return 'text-orange-9';
-  return '';
-});
 
 // Per-meal factor overrides. Empty = use the patient's / local factor for the time.
 const keOver = ref<string[]>([]);
@@ -667,7 +453,6 @@ const factorsChanged = computed(() =>
 function reset() {
   glucose.value = '';
   keEntries.value = [];
-  insulinOnBoard.value = 0;
   applyCorrection.value = true;
   resetFactors();
   time.value = nowAsTime();
@@ -681,7 +466,6 @@ function resetFactors() {
 // --- Dialogs ---
 const glucoseDialog = ref(false);
 const glucoseDraft = ref('');
-const keDialog = ref(false);
 const keDraft = ref('');
 const timeDialog = ref(false);
 
@@ -691,18 +475,25 @@ const glucoseDraftValid = computed(
 );
 const keDraftValid = computed(() => keDraft.value.trim() !== '' && parseNum(keDraft.value) > 0);
 
+const glucoseError = ref('');
+
 function openGlucose() {
-  glucoseDraft.value = glucose.value === '' ? '' : String(glucose.value);
+  glucoseDraft.value = '';
+  glucoseError.value = '';
   glucoseDialog.value = true;
 }
+// Track blood on its own saves a record with no carbs (correction only).
 function saveGlucose() {
   if (!glucoseDraftValid.value) return;
+  reset();
   glucose.value = parseNum(glucoseDraft.value);
+  const err = recordMeal();
+  reset();
+  if (err) {
+    glucoseError.value = err;
+    return;
+  }
   glucoseDialog.value = false;
-}
-function openKe() {
-  keDraft.value = '';
-  keDialog.value = true;
 }
 function addKe(n: number) {
   if (!(n > 0)) return;
@@ -724,7 +515,7 @@ const schedule = computed(() => {
       correction: pf.value.correctionRows,
       target: pf.value.target,
       maxCorrection: pf.value.maxCorrection,
-      step: Number(step.value),
+      step: 0.5,
     };
   }
   return {
@@ -780,7 +571,7 @@ const result = computed<Result>(() => {
       dose: calculateDose({
         ke: keTotal.value,
         glucose: glucose.value === '' ? null : Number(glucose.value),
-        insulinOnBoard: Number(insulinOnBoard.value || 0),
+        insulinOnBoard: 0,
         keFactor,
         correctionFactor,
         applyCorrection: applyCorrection.value,
@@ -801,9 +592,27 @@ interface Meal {
   time: string;
   glucose: number | '';
   ke: number;
-  dose: number | null;
+  dose: DoseResult;
+  keFactor: number;
+  correctionFactor: number;
 }
 const meals = ref<Meal[]>([]);
+const lastMeal = computed(() => meals.value[meals.value.length - 1] ?? null);
+
+/** Saves the current inputs as a record. Returns an error message, or null on success. */
+function recordMeal(): string | null {
+  const r = result.value;
+  if (!r.ok) return r.error;
+  meals.value.push({
+    time: time.value,
+    glucose: glucose.value,
+    ke: keTotal.value,
+    dose: r.dose,
+    keFactor: r.keFactor,
+    correctionFactor: r.correctionFactor,
+  });
+  return null;
+}
 const chartPoints = computed(() =>
   meals.value.flatMap((m) => (m.glucose === '' ? [] : [{ time: m.time, value: m.glucose }])),
 );
@@ -830,12 +639,7 @@ function mealNext() {
   mealStep.value++;
 }
 function saveMeal() {
-  meals.value.push({
-    time: time.value,
-    glucose: glucose.value,
-    ke: keTotal.value,
-    dose: result.value.ok ? result.value.dose.total : null,
-  });
+  if (recordMeal()) return;
   mealDialog.value = false;
   reset();
 }
@@ -846,7 +650,7 @@ function saveMeal() {
   max-width: 480px;
   margin: 0 auto;
   /* room so the pinned result never covers the last control */
-  padding-bottom: 240px;
+  padding-bottom: 340px;
 }
 .action-btn {
   width: 170px;
