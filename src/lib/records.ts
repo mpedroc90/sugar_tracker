@@ -1,0 +1,112 @@
+import { supabase } from '@/lib/supabase';
+import { nowAsTime } from '@/lib/schedule';
+
+/** One row of the table: a meal (KE may be 0) with its optional blood reading and stored result. */
+export interface RecordRow {
+  id: string;
+  time: string;
+  glucose: number | '';
+  ke: number;
+  total: number;
+  carbDose: number;
+  correctionDose: number;
+  keFactor: number;
+  correctionFactor: number;
+}
+
+export interface NewRecord {
+  patientId: string;
+  /** 'HH:MM' on the chosen day. */
+  time: string;
+  glucose: number | '';
+  ke: number;
+  total: number;
+  carbDose: number;
+  correctionDose: number;
+  keFactor: number;
+  correctionFactor: number;
+  correctionApplied: boolean;
+}
+
+const unwrap = <T>({ data, error }: { data: T | null; error: { message: string } | null }): T => {
+  if (error) throw new Error(error.message);
+  return data as T;
+};
+
+/**
+ * 'HH:MM' -> full timestamp. The time chip has no date, so a time more than an hour ahead of
+ * now is taken as yesterday (e.g. 23:30 entered at 00:10).
+ */
+export function timeToDate(hhmm: string, now = new Date()): Date {
+  const [h, m] = hhmm.split(':').map(Number);
+  const d = new Date(now);
+  d.setHours(h ?? 0, m ?? 0, 0, 0);
+  if (d.getTime() - now.getTime() > 60 * 60 * 1000) d.setDate(d.getDate() - 1);
+  return d;
+}
+
+export const HISTORY_HOURS = 24;
+
+interface MealRow {
+  id: string;
+  eaten_at: string;
+  ke: number | string;
+  dose_total: number | string | null;
+  carb_dose: number | string | null;
+  correction_dose: number | string | null;
+  ke_factor: number | string | null;
+  correction_factor: number | string | null;
+  blood: { value: number | string } | null;
+}
+
+/** Records of the last 24 h, oldest first. */
+export async function listRecords(patientId: string, now = new Date()): Promise<RecordRow[]> {
+  const since = new Date(now.getTime() - HISTORY_HOURS * 3600 * 1000).toISOString();
+  const rows = unwrap(
+    (await supabase
+      .from('meals')
+      .select(
+        'id, eaten_at, ke, dose_total, carb_dose, correction_dose, ke_factor, correction_factor, blood:blood_measure_records(value)',
+      )
+      .eq('patient_id', patientId)
+      .gte('eaten_at', since)
+      .order('eaten_at')) as unknown as {
+      data: MealRow[] | null;
+      error: { message: string } | null;
+    },
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    time: nowAsTime(new Date(r.eaten_at)),
+    glucose: r.blood ? Number(r.blood.value) : '',
+    ke: Number(r.ke),
+    total: Number(r.dose_total ?? 0),
+    carbDose: Number(r.carb_dose ?? 0),
+    correctionDose: Number(r.correction_dose ?? 0),
+    keFactor: Number(r.ke_factor ?? 0),
+    correctionFactor: Number(r.correction_factor ?? 0),
+  }));
+}
+
+/** Blood reading (if any) and meal in one call. Returns the meal id. */
+export async function addRecord(r: NewRecord, now = new Date()): Promise<string> {
+  return unwrap(
+    await supabase.rpc('add_meal', {
+      p_patient_id: r.patientId,
+      p_eaten_at: timeToDate(r.time, now).toISOString(),
+      p_ke: r.ke,
+      p_glucose: r.glucose === '' ? null : r.glucose,
+      p_dose_total: r.total,
+      p_carb_dose: r.carbDose,
+      p_correction_dose: r.correctionDose,
+      p_ke_factor: r.keFactor,
+      p_correction_factor: r.correctionFactor,
+      p_correction_applied: r.correctionApplied,
+    }),
+  );
+}
+
+/** Deletes the meal and the blood reading that came with it. */
+export async function deleteRecord(id: string): Promise<void> {
+  unwrap(await supabase.rpc('delete_meal', { p_meal_id: id }));
+}
