@@ -7,6 +7,9 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', component: () => import('@/pages/CalculatorPage.vue') },
       { path: 'login', component: () => import('@/pages/LoginPage.vue') },
+      { path: 'patients', component: () => import('@/pages/PatientsPage.vue') },
+      { path: 'patients/:id/settings', component: () => import('@/pages/SettingsPage.vue') },
+      { path: 'join/:token', component: () => import('@/pages/JoinPage.vue') },
     ],
   },
 

@@ -17,6 +17,7 @@ async function onSignOut() {
       <q-toolbar>
         <q-toolbar-title>Sugar Tracker</q-toolbar-title>
         <template v-if="session">
+          <q-btn flat no-caps label="Patients" to="/patients" />
           <span class="q-mr-sm gt-xs">{{ session.user.email }}</span>
           <q-btn flat no-caps label="Sign out" @click="onSignOut" />
         </template>
