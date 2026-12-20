@@ -498,37 +498,13 @@ import {
 } from '@/lib/records';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { useSelectedPatient } from '@/lib/selectedPatient';
-import {
-  CORRECTION_BAND_STARTS,
-  KE_BAND_STARTS,
-  bandsToWindows,
-  hourFromTime,
-  nowAsTime,
-  todayAsDate,
-} from '@/lib/schedule';
+import { buildSchedule, loadLocalSettings } from '@/lib/localSettings';
+import { hourFromTime, nowAsTime, todayAsDate } from '@/lib/schedule';
 
-const STORAGE_KEY = 'sugar-tracker:settings:v2';
 const KE_QUICK = [0.5, 1, 2, 3];
 
-// --- Local factors (fallback when no patient is chosen). Taken from the care-plan sheet. ---
-const defaults = {
-  keFactors: [0.8, 0.4, 0.6, 0.5, 0.6, 0.4],
-  correctionFactors: [12, 12],
-  target: 6,
-  maxCorrection: 2.5,
-  step: 0.5,
-};
-
-function loadLocal() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-    return { ...structuredClone(defaults), ...saved };
-  } catch {
-    return structuredClone(defaults);
-  }
-}
-
-const local = loadLocal();
+// Local factors: the fallback when no patient is chosen.
+const local = loadLocalSettings();
 
 // --- Patient factors (chosen from the menu) ---
 const { factors: pf, loadError, source, patientId, label, pickerOpen } = useSelectedPatient();
@@ -619,24 +595,7 @@ type Result =
 
 // Every factor window of the active source (patient or this device), before overrides.
 type Win = { time_start: string; time_end: string; factor: number };
-const schedule = computed(() => {
-  if (source.value === 'patient' && pf.value) {
-    return {
-      ke: pf.value.keRows,
-      correction: pf.value.correctionRows,
-      target: pf.value.target,
-      maxCorrection: pf.value.maxCorrection,
-      step: 0.5,
-    };
-  }
-  return {
-    ke: bandsToWindows(KE_BAND_STARTS, local.keFactors.map(Number)),
-    correction: bandsToWindows(CORRECTION_BAND_STARTS, local.correctionFactors.map(Number)),
-    target: Number(local.target),
-    maxCorrection: local.maxCorrection === '' ? null : Number(local.maxCorrection),
-    step: Number(local.step),
-  };
-});
+const schedule = computed(() => buildSchedule(source.value, pf.value, local));
 
 // Windows with this meal's overrides applied, for display and for the dose.
 function withOverrides(rows: Win[], over: string[]) {
