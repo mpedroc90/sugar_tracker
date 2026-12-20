@@ -93,6 +93,36 @@ describe('solve', () => {
     expect(s.dose.total).toBe(3);
     expect(s.withCorrection.total).toBe(5);
   });
+  it('gives no insulin when blood sugar is under 3.9, whatever the carbs', () => {
+    const s = solve(
+      round(
+        [
+          ['10:00', 6],
+          ['11:00', 4.5],
+          ['11:40', 4],
+        ],
+        3.2,
+      ),
+    );
+    expect(s.tooLow).toBe(true);
+    expect(s.rebound).toBe(false);
+    expect(s.dose.total).toBe(0);
+    expect(s.dose.correctionDose).toBe(0);
+  });
+  it('treats 3.9 as not too low', () => {
+    expect(
+      solve(
+        round(
+          [
+            ['10:00', 6],
+            ['11:00', 5],
+            ['11:40', 4.5],
+          ],
+          3.9,
+        ),
+      ).tooLow,
+    ).toBe(false);
+  });
   it('corrects as usual when the low is older than 2 hours', () => {
     const s = solve(
       round(
@@ -125,6 +155,9 @@ describe('generateRound', () => {
       expect(s.rebound).toBe(recentLow(r.history, r.time) !== null && r.glucose >= 3.9);
       if (s.rebound) expect(s.dose.total).not.toBe(s.withCorrection.total);
       if (lowestLow(r.history) === null) expect(s.rebound).toBe(false);
+      if (s.tooLow) expect(s.dose.total).toBe(0);
+      expect(r.glucose).toBeGreaterThanOrEqual(2.5);
+      expect(Math.min(...r.history.map((x) => x.value))).toBeGreaterThanOrEqual(2.5);
     }
   });
 

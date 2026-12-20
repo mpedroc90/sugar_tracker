@@ -29,6 +29,8 @@ export interface Round {
 }
 
 export interface Solution {
+  /** Current blood sugar is under 3.9: treat the low first, no insulin at all. */
+  tooLow: boolean;
   /** Liver is releasing sugar after a low: the correction must be skipped. */
   rebound: boolean;
   /** Expected dose. */
@@ -36,6 +38,9 @@ export interface Solution {
   /** What the dose would be if the correction were wrongly applied. */
   withCorrection: DoseResult;
 }
+
+/** Lowest blood sugar the exercises use, mmol/L. */
+export const MIN_GLUCOSE = 2.5;
 
 /** No correction for this long after a low reading. */
 export const REBOUND_WINDOW_MIN = 120;
@@ -91,22 +96,39 @@ export function isRebound(history: Reading[], glucose: number, mealTime: string)
 export function solve(round: Round): Solution {
   const { ke, glucose, factors } = round;
   const rebound = isRebound(round.history, glucose, round.time);
+  const tooLow = glucose < LOW_GLUCOSE_MMOL;
   const input = { ke, glucose, ...factors };
+  const withCorrection = calculateDose({ ...input, applyCorrection: true });
+  const dose = calculateDose({ ...input, applyCorrection: !rebound });
   return {
+    tooLow,
     rebound,
-    dose: calculateDose({ ...input, applyCorrection: !rebound }),
-    withCorrection: calculateDose({ ...input, applyCorrection: true }),
+    // Too low: never insulin, whatever the carbs say.
+    dose: tooLow ? { ...dose, correctionDose: 0, total: 0, rawTotal: 0 } : dose,
+    withCorrection,
   };
 }
 
 /** Readings that fall to a low at `lowAt`, then climb back up. Oldest first, plus the current value. */
 function reboundValues(rng: Rng, n: number, lowAt: number): { values: number[]; current: number } {
   const values = new Array<number>(n);
-  values[lowAt] = r1(2.4 + rng() * 1.4);
+  values[lowAt] = r1(MIN_GLUCOSE + rng() * (LOW_GLUCOSE_MMOL - 0.1 - MIN_GLUCOSE));
   for (let i = lowAt - 1; i >= 0; i--) values[i] = r1(values[i + 1]! + 0.8 + rng() * 2.5);
   for (let i = lowAt + 1; i < n; i++) values[i] = r1(values[i - 1]! + 1 + rng() * 2.5);
   const current = r1(values[n - 1]! + 1 + rng() * 3);
   return { values: values.map((v) => Math.min(v, 20)), current: Math.min(current, 22) };
+}
+
+/** Readings sliding down to a current value under 3.9. */
+function tooLowValues(rng: Rng, n: number): { values: number[]; current: number } {
+  const current = r1(MIN_GLUCOSE + rng() * (LOW_GLUCOSE_MMOL - 0.1 - MIN_GLUCOSE));
+  const values = new Array<number>(n);
+  let next = current;
+  for (let i = n - 1; i >= 0; i--) {
+    next = r1(Math.min(next + 0.4 + rng() * 2.5, 12));
+    values[i] = next;
+  }
+  return { values, current };
 }
 
 /** A wandering series that never dips under the low threshold. */
@@ -122,13 +144,14 @@ function steadyValues(rng: Rng, n: number): { values: number[]; current: number 
  * schedule has a gap there. Returns null when no time of day has factors.
  *
  * Kinds: a low inside the 2 hour window (skip the correction), a low older than the window
- * (correct as usual), or no low at all.
+ * (correct as usual), a current value under 3.9 (no insulin), or no low at all.
  */
 export function generateRound(
   factorsAt: (hhmm: string) => RoundFactors | null,
   rng: Rng = Math.random,
   reboundShare = 0.4,
   oldLowShare = 0.15,
+  tooLowShare = 0.15,
 ): Round | null {
   for (let attempt = 0; attempt < 60; attempt++) {
     const minutes = int(rng, 0, 287) * 5;
@@ -148,20 +171,25 @@ export function generateRound(
     const age = times.map((x) => minutesBetween(x, time));
 
     const roll = rng();
+    const lowEnd = reboundShare + oldLowShare;
     const inWindow = age.flatMap((a, i) => (a <= REBOUND_WINDOW_MIN ? [i] : []));
     const outside = age.flatMap((a, i) => (a > REBOUND_WINDOW_MIN ? [i] : []));
     const kind =
       roll < reboundShare
         ? 'rebound'
-        : roll < reboundShare + oldLowShare && outside.length > 0
+        : roll < lowEnd && outside.length > 0
           ? 'oldLow'
-          : 'steady';
+          : roll >= lowEnd && roll < lowEnd + tooLowShare
+            ? 'tooLow'
+            : 'steady';
 
     const pool = kind === 'rebound' ? inWindow : outside;
     const { values, current } =
       kind === 'steady'
         ? steadyValues(rng, n)
-        : reboundValues(rng, n, pool[int(rng, 0, pool.length - 1)]!);
+        : kind === 'tooLow'
+          ? tooLowValues(rng, n)
+          : reboundValues(rng, n, pool[int(rng, 0, pool.length - 1)]!);
 
     const round: Round = {
       time,

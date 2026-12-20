@@ -101,18 +101,24 @@
             </div>
           </q-card-section>
           <q-card-section class="column q-gutter-y-xs">
-            <div data-test="carb-line">
-              Carbs: {{ round.ke }} KE × {{ round.factors.keFactor }} =
-              {{ fmt(solution.dose.carbDose) }} IE
+            <div v-if="solution.tooLow" data-test="too-low-line">
+              Blood sugar is {{ round.glucose }}, under {{ LOW_GLUCOSE_MMOL }} mmol/L. Treat the low
+              first: no insulin now, whatever the carbs.
             </div>
-            <div v-if="solution.rebound" data-test="rebound-line">
-              Correction skipped: low of {{ recent!.value }} at {{ recent!.time }}, under 2 hours
-              before the meal. The liver is releasing sugar, so the rise is not a real high.
-            </div>
-            <div v-else data-test="correction-line">
-              Correction: ({{ round.glucose }} − {{ round.factors.target }}) ÷
-              {{ round.factors.correctionFactor }} = {{ fmt(solution.dose.correctionDose) }} IE
-            </div>
+            <template v-else>
+              <div data-test="carb-line">
+                Carbs: {{ round.ke }} KE × {{ round.factors.keFactor }} =
+                {{ fmt(solution.dose.carbDose) }} IE
+              </div>
+              <div v-if="solution.rebound" data-test="rebound-line">
+                Correction skipped: low of {{ recent!.value }} at {{ recent!.time }}, under 2 hours
+                before the meal. The liver is releasing sugar, so the rise is not a real high.
+              </div>
+              <div v-else data-test="correction-line">
+                Correction: ({{ round.glucose }} − {{ round.factors.target }}) ÷
+                {{ round.factors.correctionFactor }} = {{ fmt(solution.dose.correctionDose) }} IE
+              </div>
+            </template>
             <div v-if="oldLow" class="text-caption text-grey-8" data-test="old-low-line">
               The low of {{ oldLow.value }} at {{ oldLow.time }} was more than 2 hours before the
               meal, so it no longer blocks the correction.
@@ -249,6 +255,7 @@ function check() {
 const tip = computed(() => {
   const s = solution.value;
   if (right.value || !s || answerGiven.value === null) return '';
+  if (s.tooLow) return 'Under 3.9 mmol/L the answer is 0 IE. Treat the low before any insulin.';
   if (s.rebound && isCorrect(answerGiven.value, s.withCorrection.total)) {
     return 'You corrected the rebound. Within 2 hours of a low, give the carb dose only.';
   }

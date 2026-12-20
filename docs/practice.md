@@ -48,19 +48,26 @@ After a low, the liver releases stored sugar, so blood sugar climbs back by itse
 
 A low older than 2 hours no longer blocks the correction. The correction is then given as usual, and the feedback says why the old low was ignored. Times are compared across midnight.
 
-If the current value is still low, it is a plain low, not a rebound. The rule does not apply and the existing low-glucose warning shows instead.
+## Too low for insulin
+
+If the current blood sugar is under 3.9 mmol/L, the expected dose is **0 IE**: treat the low first, whatever the carbs. `solve` returns `tooLow: true` and zeroes the dose. This is not a rebound, and the rule above does not apply.
+
+This is only in the practice page. The Calculator still just warns and shows a dose.
+
+The lowest value the exercises use is 2.5 mmol/L (`MIN_GLUCOSE`).
 
 When `isRebound` is true, `solve` computes the dose with `applyCorrection: false`. It also computes the dose with the correction (`withCorrection`) so feedback can tell the user they corrected a rebound.
 
 ## How a round is generated
 
-`generateRound(factorsAt, rng, reboundShare = 0.4, oldLowShare = 0.15)`:
+`generateRound(factorsAt, rng, reboundShare = 0.4, oldLowShare = 0.15, tooLowShare = 0.15)`:
 
 1. Pick a meal time in 5 minute steps. Skip it if there are no factors for that time.
 2. Make 3 or 4 earlier readings, 45–90 minutes apart, ending before the meal.
 3. Pick a kind of round:
-   - **Rebound (about 40%):** one reading in the 2 hour window is 2.4–3.8, the ones before it are higher (falling) and the ones after it climb. The current value is higher again.
+   - **Rebound (about 40%):** one reading in the 2 hour window is 2.5–3.8, the ones before it are higher (falling) and the ones after it climb. The current value is higher again.
    - **Old low (about 15%):** same shape, but the low is more than 2 hours before the meal. The correction applies. This is the trap for over-applying the rule.
+   - **Too low (about 15%):** the current value is 2.5–3.8 after a falling series. The answer is 0 IE.
    - **No low (the rest):** a wandering series that never goes below 4.2.
 4. Pick KE from 0.5 to 6 in 0.5 steps.
 5. For rebound rounds, discard the round if skipping the correction would give the same rounded dose. This keeps the trap real. It retries up to 60 times, then returns `null`.
@@ -78,6 +85,6 @@ Pass a seeded `rng` for repeatable rounds, as the tests do.
 ## Changing it
 
 - Different liver rule: change `isRebound` and the generator in `generateRound` so the rounds match the rule. The generator tests check that every round matches `solve`.
-- More or fewer rebound or old-low rounds: `reboundShare`, `oldLowShare`.
+- More or fewer rebound or old-low rounds: `reboundShare`, `oldLowShare`, `tooLowShare`.
 - Longer or shorter window: `REBOUND_WINDOW_MIN`.
 - Longer history: `MIN_HISTORY` and `MAX_HISTORY` in `practice.ts`. The minimum must stay at 3.
