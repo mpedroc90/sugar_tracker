@@ -24,12 +24,15 @@ const mountPage = () =>
         QCardActions: passthrough,
         QBanner: passthrough,
         QChip: { props: ['label'], template: '<button>{{ label }}<slot /></button>' },
+        QDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+        QSpace: true,
         QBtn: { template: '<button><slot /></button>' },
         QInput: {
+          inheritAttrs: false,
           props: ['modelValue'],
           emits: ['update:modelValue'],
           template:
-            '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+            '<div><input v-bind="$attrs" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><slot name="append" /></div>',
         },
       },
     },
@@ -71,17 +74,25 @@ describe('PracticePage', () => {
     expect(w.find('[data-test="feedback"]').exists()).toBe(false);
   });
 
-  it('builds a sum with the keys and accepts it as the answer', async () => {
+  it('fills the answer from the calculator', async () => {
     const w = mountPage();
-    await w.get('[data-test="answer"]').setValue('2');
-    await w.get('[data-test="key-×"]').trigger('click');
-    await w.get('[data-test="answer"]').setValue('2×3');
-    await w.get('[data-test="key-+"]').trigger('click');
-    expect((w.get('[data-test="answer"]').element as HTMLInputElement).value).toBe('2×3+');
-    await w.get('[data-test="key-back"]').trigger('click');
-    expect((w.get('[data-test="answer"]').element as HTMLInputElement).value).toBe('2×3');
-    await w.get('[data-test="check"]').trigger('click');
-    expect(w.find('[data-test="feedback"]').exists()).toBe(true);
-    expect(w.find('[data-test="keys"]').exists()).toBe(false);
+    await w.get('[data-test="open-calc"]').trigger('click');
+    for (const k of ['3', '×', '2', '+', '1', '=']) {
+      await w.get(`[data-test="calc-${k}"]`).trigger('click');
+    }
+    expect(text(w, 'calc-display')).toBe('7');
+    await w.get('[data-test="calc-use"]').trigger('click');
+    expect((w.get('[data-test="answer"]').element as HTMLInputElement).value).toBe('7');
+    expect(w.find('[data-test="calc-display"]').exists()).toBe(false);
+  });
+
+  it('calculator chains from the result and replaces a doubled operator', async () => {
+    const w = mountPage();
+    await w.get('[data-test="open-calc"]').trigger('click');
+    for (const k of ['9', '−', '6', '=', '÷', '×', '2']) {
+      await w.get(`[data-test="calc-${k}"]`).trigger('click');
+    }
+    expect(text(w, 'calc-expr')).toBe('3×2');
+    expect(text(w, 'calc-display')).toBe('6');
   });
 });

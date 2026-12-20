@@ -76,7 +76,7 @@ Pass a seeded `rng` for repeatable rounds, as the tests do.
 
 ## Marking
 
-- The answer field is also a small calculator: type a sum like `3*0.8+(9-6)/12` (`+ − × ÷` and brackets; keys under the field insert the operators) and a live `= x IE` shows under the field. `evaluate` parses it (no `eval`). The sum is not rounded for you: round to the step yourself.
+- The answer field has a calculator button. It opens a bottom sheet with a normal calculator (`CalculatorSheet.vue`: digits, `+ − × ÷`, brackets, `=`, `C`, backspace). **Use result** puts the number in the field. It is not rounded to the step: round it yourself. `evaluate` in `practice.ts` parses the sum (no `eval`).
 - `parseDose` accepts `2.5` and `2,5`. Empty, non-numeric or negative input is rejected and does not count toward the score.
 - `isCorrect` compares with a 0.001 tolerance against the rounded expected total.
 - The feedback shows the carb line, the correction line (or the skipped line naming the low reading), warnings such as the max cap, and the total.

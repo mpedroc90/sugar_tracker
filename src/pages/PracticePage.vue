@@ -71,42 +71,27 @@
               v-model="answer"
               type="text"
               inputmode="decimal"
-              label="Insulin (IE) — type a sum if you like"
+              label="Insulin (IE)"
               outlined
               class="q-mt-md"
               :readonly="checked"
               :error="!!inputError"
               :error-message="inputError"
-              :hint="preview"
               data-test="answer"
               @keyup.enter="check"
-            />
-            <div v-if="!checked" class="row q-col-gutter-xs q-mt-xs" data-test="keys">
-              <div v-for="k in KEYS" :key="k" class="col">
+            >
+              <template v-if="!checked" #append>
                 <q-btn
-                  outline
+                  flat
+                  round
                   dense
-                  no-caps
-                  color="primary"
-                  class="full-width"
-                  :label="k"
-                  :data-test="`key-${k}`"
-                  @click="press(k)"
+                  icon="calculate"
+                  aria-label="Open calculator"
+                  data-test="open-calc"
+                  @click="calcOpen = true"
                 />
-              </div>
-              <div class="col">
-                <q-btn
-                  outline
-                  dense
-                  color="grey-8"
-                  class="full-width"
-                  icon="backspace"
-                  aria-label="Delete last"
-                  data-test="key-back"
-                  @click="answer = answer.slice(0, -1)"
-                />
-              </div>
-            </div>
+              </template>
+            </q-input>
           </q-card-section>
           <q-card-actions v-if="!checked" class="q-px-md q-pb-md">
             <q-btn
@@ -172,18 +157,19 @@
         </q-card>
       </template>
     </div>
+    <CalculatorSheet v-model="calcOpen" @use="(n) => (answer = String(n))" />
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import CalculatorSheet from '@/components/CalculatorSheet.vue';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { factorForTime } from '@/lib/factors';
 import { LOW_GLUCOSE_MMOL } from '@/lib/insulin';
 import { buildSchedule, loadLocalSettings } from '@/lib/localSettings';
 import {
   generateRound,
-  evaluate,
   isCorrect,
   lowestLow,
   parseDose,
@@ -261,15 +247,7 @@ const chartPoints = computed(() =>
     : [],
 );
 
-const KEYS = ['+', '−', '×', '÷', '(', ')'];
-const press = (k: string) => (answer.value += k);
-// Shows what a typed sum comes to, but only when it is more than a plain number.
-const preview = computed(() => {
-  const t = answer.value.trim();
-  if (!/[-+*/×÷−x()]/i.test(t.replace(/^-/, ''))) return '';
-  const v = evaluate(t);
-  return v === null ? '' : `= ${Number(v.toFixed(3))} IE`;
-});
+const calcOpen = ref(false);
 
 const fmt = (n: number) => Number(n.toFixed(2));
 
