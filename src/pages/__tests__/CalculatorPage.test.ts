@@ -13,6 +13,14 @@ const api = vi.hoisted(() => ({
 vi.mock('@/lib/patients', () => api);
 
 const rec = vi.hoisted(() => ({
+  HISTORY_HOURS: 24,
+  PAGE_SIZE: 20,
+  timeToDate: (hhmm: string, now = new Date(), date?: string) => {
+    const d = date ? new Date(`${date}T00:00:00`) : new Date(now);
+    const [h, m] = hhmm.split(':').map(Number);
+    d.setHours(h ?? 0, m ?? 0, 0, 0);
+    return d;
+  },
   listRecords: vi.fn(),
   addRecord: vi.fn(),
   deleteRecord: vi.fn(),
@@ -55,7 +63,9 @@ const mountPage = () =>
         QToggle: true,
         QInput: true,
         QSelect: true,
-        QIcon: true,
+        QIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+        QInfiniteScroll: true,
+        QSpinner: true,
         RouterLink: true,
       },
       directives: { closePopup: {} },
@@ -105,6 +115,7 @@ describe('CalculatorPage', () => {
     rec.listRecords.mockResolvedValue([
       {
         id: 'm1',
+        at: new Date(2026, 11, 18, 12, 0).toISOString(),
         time: '12:00',
         glucose: '',
         ke: 2,
@@ -140,6 +151,7 @@ describe('CalculatorPage', () => {
     rec.listRecords.mockResolvedValue([
       {
         id: 'm1',
+        at: new Date(2026, 11, 18, 8, 0).toISOString(),
         time: '08:00',
         glucose: 7,
         ke: 3,
@@ -153,6 +165,9 @@ describe('CalculatorPage', () => {
     const wrapper = mountPage();
     await flushPromises();
     expect(rec.listRecords).toHaveBeenCalledWith('p1');
+    expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="icon-meal"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="meal-date"]').text()).toContain('Dec');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(1);
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
     await flushPromises();
@@ -203,6 +218,7 @@ describe('CalculatorPage', () => {
     );
     await wrapper.get('[data-test="glucose-done"]').trigger('click');
     expect(wrapper.get('[data-test="meal-row"]').text()).toContain('9.2');
+    expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(true);
     expect(wrapper.get('[data-test="inputs"]').text()).toContain('9.2 mmol/L');
     expect(wrapper.get('[data-test="inputs"]').text()).toContain('0 KE');
   });

@@ -41,7 +41,8 @@
         <q-markup-table flat dense separator="horizontal" data-test="meals-table">
           <thead>
             <tr>
-              <th class="text-left">Time</th>
+              <th class="text-left" />
+              <th class="text-left">Date</th>
               <th class="text-right">Blood</th>
               <th class="text-right">KE</th>
               <th class="text-right">Dose</th>
@@ -50,7 +51,20 @@
           </thead>
           <tbody>
             <tr v-for="m in meals" :key="m.id" data-test="meal-row">
-              <td class="text-left">{{ m.time }}</td>
+              <td class="text-left">
+                <q-icon
+                  :name="m.ke > 0 ? 'restaurant' : 'bloodtype'"
+                  :color="m.ke > 0 ? 'primary' : 'red-7'"
+                  size="sm"
+                  :aria-label="m.ke > 0 ? 'Meal' : 'Blood measure'"
+                  :data-test="m.ke > 0 ? 'icon-meal' : 'icon-blood'"
+                />
+              </td>
+              <td class="text-left" data-test="meal-date">
+                {{ formatDate(m.at) }}<br /><span class="text-caption text-grey-7">{{
+                  m.time
+                }}</span>
+              </td>
               <td class="text-right">{{ m.glucose === '' ? '—' : m.glucose }}</td>
               <td class="text-right">{{ m.ke }}</td>
               <td class="text-right text-weight-bold">{{ m.dose.total }}</td>
@@ -69,10 +83,21 @@
             </tr>
           </tbody>
         </q-markup-table>
+        <q-infinite-scroll
+          :key="patientId ?? 'local'"
+          :offset="150"
+          :disable="!hasMore"
+          data-test="meals-scroll"
+          @load="loadMore"
+        >
+          <template #loading>
+            <div class="row justify-center q-my-sm"><q-spinner size="24px" /></div>
+          </template>
+        </q-infinite-scroll>
         <div class="text-caption text-grey-7 q-pa-sm" data-test="records-note">
           {{
             persisted
-              ? 'Saved for this patient. Showing the last 24 hours.'
+              ? 'Saved for this patient. Scroll down for older records.'
               : 'Cleared when you close the app. Choose a patient to save records.'
           }}
         </div>
@@ -439,7 +464,15 @@
 import { computed, ref, watch } from 'vue';
 import { factorForTime } from '@/lib/factors';
 import { HIGH_GLUCOSE_MMOL, LOW_GLUCOSE_MMOL, calculateDose, type DoseResult } from '@/lib/insulin';
-import { addRecord, deleteRecord, listRecords } from '@/lib/records';
+import {
+  HISTORY_HOURS,
+  PAGE_SIZE,
+  type RecordRow,
+  addRecord,
+  deleteRecord,
+  listRecords,
+  timeToDate,
+} from '@/lib/records';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { useSelectedPatient } from '@/lib/selectedPatient';
 import {
@@ -645,6 +678,8 @@ const fmt = (n: number) => Number(n.toFixed(2));
 // --- Records: saved per patient, in memory for "This device". ---
 interface Meal {
   id: string;
+  /** ISO timestamp, used for the date column and ordering. */
+  at: string;
   date?: string;
   time: string;
   glucose: number | '';
@@ -653,8 +688,32 @@ interface Meal {
   keFactor: number;
   correctionFactor: number;
 }
+/** Newest first. */
 const meals = ref<Meal[]>([]);
-const lastMeal = computed(() => meals.value[meals.value.length - 1] ?? null);
+const lastMeal = computed(() => meals.value[0] ?? null);
+const hasMore = ref(false);
+let loadingMore = false;
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+function rowToMeal(r: RecordRow): Meal {
+  return {
+    id: r.id,
+    at: r.at,
+    time: r.time,
+    glucose: r.glucose,
+    ke: r.ke,
+    dose: {
+      total: r.total,
+      carbDose: r.carbDose,
+      correctionDose: r.correctionDose,
+      warnings: glucoseWarnings(r.glucose),
+    },
+    keFactor: r.keFactor,
+    correctionFactor: r.correctionFactor,
+  };
+}
 const loadingRecords = ref(false);
 const recordsError = ref('');
 const saving = ref(false);
@@ -679,24 +738,33 @@ async function loadRecords() {
   try {
     const rows = await listRecords(id);
     if (id !== patientId.value) return; // patient changed while loading
-    meals.value = rows.map((r) => ({
-      id: r.id,
-      time: r.time,
-      glucose: r.glucose,
-      ke: r.ke,
-      dose: {
-        total: r.total,
-        carbDose: r.carbDose,
-        correctionDose: r.correctionDose,
-        warnings: glucoseWarnings(r.glucose),
-      },
-      keFactor: r.keFactor,
-      correctionFactor: r.correctionFactor,
-    }));
+    meals.value = rows.map(rowToMeal);
+    hasMore.value = rows.length >= PAGE_SIZE;
   } catch (e) {
     recordsError.value = e instanceof Error ? e.message : 'Could not load records';
   } finally {
     loadingRecords.value = false;
+  }
+}
+
+/** Infinite scroll: fetch the next older page. */
+async function loadMore(_index: number, done: (stop?: boolean) => void) {
+  const id = patientId.value;
+  const last = meals.value[meals.value.length - 1];
+  if (!persisted.value || !id || !last || loadingMore || !hasMore.value) return done(true);
+  loadingMore = true;
+  try {
+    const rows = await listRecords(id, { before: last.at });
+    if (id !== patientId.value) return done(true);
+    const seen = new Set(meals.value.map((m) => m.id));
+    meals.value.push(...rows.filter((r) => !seen.has(r.id)).map(rowToMeal));
+    hasMore.value = rows.length >= PAGE_SIZE;
+    done(!hasMore.value);
+  } catch (e) {
+    recordsError.value = e instanceof Error ? e.message : 'Could not load records';
+    done(true);
+  } finally {
+    loadingMore = false;
   }
 }
 watch([persisted, patientId], () => void loadRecords(), { immediate: true });
@@ -732,7 +800,12 @@ async function recordMeal(): Promise<string | null> {
     await loadRecords();
     return null;
   }
-  meals.value.push({ id: `local-${localId++}`, ...entry, dose: r.dose });
+  meals.value.unshift({
+    id: `local-${localId++}`,
+    at: timeToDate(entry.time, new Date(), entry.date).toISOString(),
+    ...entry,
+    dose: r.dose,
+  });
   return null;
 }
 
@@ -749,9 +822,14 @@ async function removeMeal(m: Meal) {
     recordsError.value = e instanceof Error ? e.message : 'Could not remove the record';
   }
 }
-const chartPoints = computed(() =>
-  meals.value.flatMap((m) => (m.glucose === '' ? [] : [{ time: m.time, value: m.glucose }])),
-);
+// Chart: readings of the last 24 h, oldest first (its x axis is time of day only).
+const chartPoints = computed(() => {
+  const since = Date.now() - HISTORY_HOURS * 3600 * 1000;
+  return meals.value
+    .filter((m) => m.glucose !== '' && new Date(m.at).getTime() >= since)
+    .map((m) => ({ time: m.time, value: m.glucose as number }))
+    .reverse();
+});
 
 const mealDialog = ref(false);
 const mealStep = ref(1);
