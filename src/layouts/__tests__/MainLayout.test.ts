@@ -62,10 +62,10 @@ describe('MainLayout menu', () => {
     expect(wrapper.find('[data-test="patient-local"]').exists()).toBe(true);
   });
 
-  it('has links to calculator and patients', () => {
+  it('has links to calculator, foods and patients', () => {
     const w = mountLayout();
     const text = w.findAll('[data-test="nav-link"]').map((l) => l.text());
-    expect(text).toEqual(['Calculator', 'Patients']);
+    expect(text).toEqual(['Calculator', 'Foods', 'Patients']);
   });
 
   it('shows email and signs out', async () => {
