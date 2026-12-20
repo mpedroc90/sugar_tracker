@@ -35,6 +35,12 @@ function choose(id: string | null) {
   else localStorage.removeItem(PATIENT_KEY);
 }
 
+/** Drop a deleted patient from the shared list and the stored choice. */
+function forget(id: string) {
+  patients.value = patients.value.filter((p) => p.id !== id);
+  if (patientId.value === id) choose(null);
+}
+
 async function loadFactors(id: string) {
   loadError.value = '';
   factors.value = null;
@@ -96,7 +102,7 @@ function start() {
 
 export function useSelectedPatient() {
   start();
-  return { patients, patientId, factors, loadError, source, label, choose, pickerOpen };
+  return { patients, patientId, factors, loadError, source, label, choose, forget, pickerOpen };
 }
 
 /** Test helper: forget module state. */
