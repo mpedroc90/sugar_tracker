@@ -219,6 +219,8 @@ describe('CalculatorPage', () => {
     await wrapper.get('[data-test="glucose-done"]').trigger('click');
     expect(wrapper.get('[data-test="meal-row"]').text()).toContain('9.2');
     expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="meal-ke"]').text()).toBe('');
+    expect(wrapper.get('[data-test="meal-dose"]').text()).toBe('');
     expect(wrapper.get('[data-test="inputs"]').text()).toContain('9.2 mmol/L');
     expect(wrapper.get('[data-test="inputs"]').text()).toContain('0 KE');
   });

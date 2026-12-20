@@ -66,8 +66,10 @@
                 }}</span>
               </td>
               <td class="text-right">{{ m.glucose === '' ? '—' : m.glucose }}</td>
-              <td class="text-right">{{ m.ke }}</td>
-              <td class="text-right text-weight-bold">{{ m.dose.total }}</td>
+              <td class="text-right" data-test="meal-ke">{{ m.ke > 0 ? m.ke : '' }}</td>
+              <td class="text-right text-weight-bold" data-test="meal-dose">
+                {{ m.ke > 0 ? m.dose.total : '' }}
+              </td>
               <td class="text-right">
                 <q-btn
                   flat
