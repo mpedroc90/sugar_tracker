@@ -18,6 +18,7 @@ function openPicker() {
 
 const links = [
   { to: '/', label: 'Calculator', icon: 'calculate' },
+  { to: '/practice', label: 'Practice', icon: 'school' },
   { to: '/foods', label: 'Foods', icon: 'restaurant' },
   { to: '/patients', label: 'Patients', icon: 'groups' },
 ];
