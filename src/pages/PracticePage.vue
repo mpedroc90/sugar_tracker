@@ -71,15 +71,42 @@
               v-model="answer"
               type="text"
               inputmode="decimal"
-              label="Insulin (IE)"
+              label="Insulin (IE) — type a sum if you like"
               outlined
               class="q-mt-md"
               :readonly="checked"
               :error="!!inputError"
               :error-message="inputError"
+              :hint="preview"
               data-test="answer"
               @keyup.enter="check"
             />
+            <div v-if="!checked" class="row q-col-gutter-xs q-mt-xs" data-test="keys">
+              <div v-for="k in KEYS" :key="k" class="col">
+                <q-btn
+                  outline
+                  dense
+                  no-caps
+                  color="primary"
+                  class="full-width"
+                  :label="k"
+                  :data-test="`key-${k}`"
+                  @click="press(k)"
+                />
+              </div>
+              <div class="col">
+                <q-btn
+                  outline
+                  dense
+                  color="grey-8"
+                  class="full-width"
+                  icon="backspace"
+                  aria-label="Delete last"
+                  data-test="key-back"
+                  @click="answer = answer.slice(0, -1)"
+                />
+              </div>
+            </div>
           </q-card-section>
           <q-card-actions v-if="!checked" class="q-px-md q-pb-md">
             <q-btn
@@ -156,6 +183,7 @@ import { LOW_GLUCOSE_MMOL } from '@/lib/insulin';
 import { buildSchedule, loadLocalSettings } from '@/lib/localSettings';
 import {
   generateRound,
+  evaluate,
   isCorrect,
   lowestLow,
   parseDose,
@@ -232,6 +260,16 @@ const chartPoints = computed(() =>
     ? [...round.value.history, { time: round.value.time, value: round.value.glucose }]
     : [],
 );
+
+const KEYS = ['+', '−', '×', '÷', '(', ')'];
+const press = (k: string) => (answer.value += k);
+// Shows what a typed sum comes to, but only when it is more than a plain number.
+const preview = computed(() => {
+  const t = answer.value.trim();
+  if (!/[-+*/×÷−x()]/i.test(t.replace(/^-/, ''))) return '';
+  const v = evaluate(t);
+  return v === null ? '' : `= ${Number(v.toFixed(3))} IE`;
+});
 
 const fmt = (n: number) => Number(n.toFixed(2));
 

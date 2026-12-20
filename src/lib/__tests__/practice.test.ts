@@ -5,6 +5,7 @@ import {
   isRebound,
   lowestLow,
   recentLow,
+  evaluate,
   parseDose,
   solve,
   type Round,
@@ -175,6 +176,21 @@ describe('answers', () => {
     expect(parseDose('')).toBeNull();
     expect(parseDose('abc')).toBeNull();
     expect(parseDose('-1')).toBeNull();
+  });
+  it('evaluates sums', () => {
+    expect(evaluate('3 * 0.8 + (9,5 - 6) / 12')).toBeCloseTo(2.4 + 3.5 / 12);
+    expect(evaluate('2×3−1÷2')).toBe(5.5);
+    expect(evaluate('2x3')).toBe(6);
+    expect(evaluate('-(1+1)')).toBe(-2);
+    expect(evaluate('1/0')).toBeNull();
+    expect(evaluate('1+')).toBeNull();
+    expect(evaluate('(1+2')).toBeNull();
+    expect(evaluate('1 2')).toBeNull();
+    expect(evaluate('alert(1)')).toBeNull();
+  });
+  it('parses a sum as a dose', () => {
+    expect(parseDose('2*1.5+0.5')).toBe(3.5);
+    expect(parseDose('1-2')).toBeNull();
   });
   it('compares with tolerance', () => {
     expect(isCorrect(2.5, 2.5)).toBe(true);

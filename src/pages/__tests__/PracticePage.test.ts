@@ -70,4 +70,18 @@ describe('PracticePage', () => {
     await w.get('[data-test="next"]').trigger('click');
     expect(w.find('[data-test="feedback"]').exists()).toBe(false);
   });
+
+  it('builds a sum with the keys and accepts it as the answer', async () => {
+    const w = mountPage();
+    await w.get('[data-test="answer"]').setValue('2');
+    await w.get('[data-test="key-×"]').trigger('click');
+    await w.get('[data-test="answer"]').setValue('2×3');
+    await w.get('[data-test="key-+"]').trigger('click');
+    expect((w.get('[data-test="answer"]').element as HTMLInputElement).value).toBe('2×3+');
+    await w.get('[data-test="key-back"]').trigger('click');
+    expect((w.get('[data-test="answer"]').element as HTMLInputElement).value).toBe('2×3');
+    await w.get('[data-test="check"]').trigger('click');
+    expect(w.find('[data-test="feedback"]').exists()).toBe(true);
+    expect(w.find('[data-test="keys"]').exists()).toBe(false);
+  });
 });

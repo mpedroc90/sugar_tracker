@@ -208,12 +208,54 @@ export function generateRound(
   return null;
 }
 
-/** Parses a typed dose ("2,5" or "2.5"). Returns null when it is not a number. */
+/**
+ * Evaluates a typed sum such as "3 * 0.8 + (9,5 - 6) / 12". Supports + - * / (also × ÷ x),
+ * parentheses and comma decimals. Returns null for anything else or a non-finite result.
+ */
+export function evaluate(text: string): number | null {
+  const src = text.replace(/,/g, '.').replace(/[×x*]/gi, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  const tokens = src.match(/\d+\.?\d*|\.\d+|[-+*/()]|\s+|./g) ?? [];
+  const toks = tokens.filter((t) => !/^\s+$/.test(t));
+  if (toks.length === 0) return null;
+  let i = 0;
+  const fail = new Error('bad expression');
+
+  const expr = (): number => {
+    let v = term();
+    while (toks[i] === '+' || toks[i] === '-') v = toks[i++] === '+' ? v + term() : v - term();
+    return v;
+  };
+  const term = (): number => {
+    let v = factor();
+    while (toks[i] === '*' || toks[i] === '/') v = toks[i++] === '*' ? v * factor() : v / factor();
+    return v;
+  };
+  const factor = (): number => {
+    const t = toks[i++];
+    if (t === '-') return -factor();
+    if (t === '+') return factor();
+    if (t === '(') {
+      const v = expr();
+      if (toks[i++] !== ')') throw fail;
+      return v;
+    }
+    if (t !== undefined && /^[\d.]/.test(t) && Number.isFinite(Number(t))) return Number(t);
+    throw fail;
+  };
+
+  try {
+    const v = expr();
+    return i === toks.length && Number.isFinite(v) ? v : null;
+  } catch (e) {
+    if (e === fail) return null;
+    throw e;
+  }
+}
+
+/** Parses a typed dose: a number ("2,5") or a sum ("3*0.8+1"). Null when invalid or negative. */
 export function parseDose(text: string): number | null {
-  const t = text.trim().replace(',', '.');
-  if (t === '') return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = evaluate(text);
+  return n !== null && n >= 0 ? n : null;
 }
 
 export const isCorrect = (answer: number, expected: number): boolean =>
