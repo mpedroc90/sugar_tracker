@@ -169,6 +169,8 @@ describe('CalculatorPage', () => {
     expect(wrapper.get('[data-test="meal-date"]').text()).toContain('Dec');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(1);
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
+    expect(rec.deleteRecord).not.toHaveBeenCalled();
+    await wrapper.get('[data-test="remove-confirm-btn"]').trigger('click');
     await flushPromises();
     expect(rec.deleteRecord).toHaveBeenCalledWith('m1');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(0);
@@ -229,6 +231,8 @@ describe('CalculatorPage', () => {
     expect(row).toContain('8.5');
     expect(row).toContain('2');
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
+    await wrapper.get('[data-test="remove-confirm-btn"]').trigger('click');
+    await flushPromises();
     expect(wrapper.find('[data-test="meal-row"]').exists()).toBe(false);
   });
 

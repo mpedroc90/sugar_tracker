@@ -101,7 +101,7 @@
                   icon="close"
                   aria-label="Remove meal"
                   data-test="meal-remove"
-                  @click="removeMeal(m)"
+                  @click="toRemove = m"
                 />
               </td>
             </tr>
@@ -445,6 +445,27 @@
           <q-btn flat no-caps label="Now" data-test="time-now" @click="setNow" />
           <q-space />
           <q-btn unelevated no-caps size="lg" color="primary" label="Done" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Confirm remove -->
+    <q-dialog :model-value="!!toRemove" @update:model-value="toRemove = null">
+      <q-card data-test="remove-confirm">
+        <q-card-section>
+          <div class="text-subtitle1">Remove this entry?</div>
+          <div class="text-grey-7">{{ toRemove?.time }} · This cannot be undone.</div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat no-caps label="Cancel" data-test="remove-cancel" @click="toRemove = null" />
+          <q-btn
+            flat
+            no-caps
+            color="negative"
+            label="Remove"
+            data-test="remove-confirm-btn"
+            @click="confirmRemove"
+          />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -803,6 +824,14 @@ async function recordMeal(): Promise<string | null> {
     dose: r.dose,
   });
   return null;
+}
+
+const toRemove = ref<Meal | null>(null);
+
+async function confirmRemove() {
+  const m = toRemove.value;
+  toRemove.value = null;
+  if (m) await removeMeal(m);
 }
 
 async function removeMeal(m: Meal) {
