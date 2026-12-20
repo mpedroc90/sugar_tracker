@@ -36,6 +36,15 @@ export async function listPatients(): Promise<Patient[]> {
   return unwrap(await supabase.from('patients').select('id, name').order('name'));
 }
 
+/** Owner only (RLS). Cascades to records, meals, factors, settings, invites. */
+export async function deletePatient(id: string): Promise<void> {
+  const rows = unwrap<{ id: string }[]>(
+    await supabase.from('patients').delete().eq('id', id).select('id'),
+  );
+  // RLS hides rows the caller does not own: no error, just nothing deleted.
+  if (rows.length === 0) throw new Error('Only the owner can delete a patient');
+}
+
 /** Owner only. Returns the invite token. */
 export async function createInvite(patientId: string): Promise<string> {
   const { data: auth } = await supabase.auth.getUser();
