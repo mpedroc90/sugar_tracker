@@ -5,7 +5,7 @@ let result: { data: unknown; error: { message: string } | null } = { data: null,
 
 const builder = () => {
   const b: Record<string, unknown> = {};
-  for (const op of ['select', 'eq', 'gte', 'order']) {
+  for (const op of ['select', 'eq', 'lt', 'order', 'limit']) {
     b[op] = (...args: unknown[]) => {
       calls.push({ op, args });
       return b;
@@ -145,9 +145,21 @@ describe('records data layer', () => {
       ],
       error: null,
     };
-    const rows = await listRecords('p1', new Date(2026, 11, 18, 13, 0));
+    const rows = await listRecords('p1');
     expect(rows[0]).toMatchObject({ id: 'm1', time: '08:05', glucose: 8, ke: 3, total: 4 });
     expect(rows[1]).toMatchObject({ id: 'm2', glucose: '', total: 0 });
+  });
+
+  it('listRecords pages newest first from a cursor', async () => {
+    result = { data: [], error: null };
+    await listRecords('p1', { before: '2026-12-18T08:00:00.000Z', limit: 5 });
+    expect(calls.map((c) => c.op)).toEqual(['from:meals', 'select', 'eq', 'lt', 'order', 'limit']);
+    expect(calls.find((c) => c.op === 'lt')!.args).toEqual([
+      'eaten_at',
+      '2026-12-18T08:00:00.000Z',
+    ]);
+    expect(calls.find((c) => c.op === 'order')!.args).toEqual(['eaten_at', { ascending: false }]);
+    expect(calls.find((c) => c.op === 'limit')!.args).toEqual([5]);
   });
 
   it('throws the database error message', async () => {

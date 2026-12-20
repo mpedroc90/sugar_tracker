@@ -13,6 +13,14 @@ const api = vi.hoisted(() => ({
 vi.mock('@/lib/patients', () => api);
 
 const rec = vi.hoisted(() => ({
+  HISTORY_HOURS: 24,
+  PAGE_SIZE: 20,
+  timeToDate: (hhmm: string, now = new Date(), date?: string) => {
+    const d = date ? new Date(`${date}T00:00:00`) : new Date(now);
+    const [h, m] = hhmm.split(':').map(Number);
+    d.setHours(h ?? 0, m ?? 0, 0, 0);
+    return d;
+  },
   listRecords: vi.fn(),
   addRecord: vi.fn(),
   deleteRecord: vi.fn(),
@@ -55,7 +63,9 @@ const mountPage = () =>
         QToggle: true,
         QInput: true,
         QSelect: true,
-        QIcon: true,
+        QIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+        QInfiniteScroll: true,
+        QSpinner: true,
         RouterLink: true,
       },
       directives: { closePopup: {} },
@@ -71,11 +81,11 @@ describe('CalculatorPage', () => {
     _resetSelectedPatient();
   });
 
-  it('shows disclaimer and an empty state before any record', () => {
+  it('shows the disclaimer and no last-record card', () => {
     const wrapper = mountPage();
     expect(wrapper.find('[data-test="disclaimer"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="empty"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="total"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="empty"]').exists()).toBe(false);
   });
 
   it('main page has only the floating actions: no blood, KE or settings cards', () => {
@@ -105,6 +115,7 @@ describe('CalculatorPage', () => {
     rec.listRecords.mockResolvedValue([
       {
         id: 'm1',
+        at: new Date(2026, 11, 18, 12, 0).toISOString(),
         time: '12:00',
         glucose: '',
         ke: 2,
@@ -129,7 +140,6 @@ describe('CalculatorPage', () => {
         correctionApplied: true,
       }),
     );
-    expect(wrapper.get('[data-test="total"]').text()).toContain('2'); // 2 KE x factor 1
   });
 
   it('loads saved records for the patient and removes one through the api', async () => {
@@ -140,6 +150,7 @@ describe('CalculatorPage', () => {
     rec.listRecords.mockResolvedValue([
       {
         id: 'm1',
+        at: new Date(2026, 11, 18, 8, 0).toISOString(),
         time: '08:00',
         glucose: 7,
         ke: 3,
@@ -153,11 +164,42 @@ describe('CalculatorPage', () => {
     const wrapper = mountPage();
     await flushPromises();
     expect(rec.listRecords).toHaveBeenCalledWith('p1');
+    expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="icon-meal"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="meal-date"]').text()).toContain('Dec');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(1);
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
     await flushPromises();
     expect(rec.deleteRecord).toHaveBeenCalledWith('m1');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(0);
+  });
+
+  it('flags low and high glucose in the rows', async () => {
+    session.value = { user: { id: 'u1' } };
+    api.listPatients.mockResolvedValue([{ id: 'p1', name: 'Kid' }]);
+    api.getSettings.mockResolvedValue({ correction_target: 6, max_correction: 2 });
+    api.listFactors.mockResolvedValue([{ time_start: '00:00', time_end: '23:59', factor: 1 }]);
+    const row = (id: string, glucose: number) => ({
+      id,
+      at: new Date(2026, 11, 18, 8, 0).toISOString(),
+      time: '08:00',
+      glucose,
+      ke: 0,
+      total: 0,
+      carbDose: 0,
+      correctionDose: 0,
+      keFactor: 1,
+      correctionFactor: 10,
+    });
+    rec.listRecords.mockResolvedValue([row('a', 3.2), row('b', 15), row('c', 7)]);
+    const wrapper = mountPage();
+    await flushPromises();
+    const cells = wrapper.findAll('[data-test="meal-glucose-cell"]');
+    expect(cells[0]!.classes()).toContain('text-negative');
+    expect(cells[0]!.text()).toContain('low');
+    expect(cells[1]!.classes()).toContain('text-orange-9');
+    expect(cells[1]!.text()).toContain('high');
+    expect(cells[2]!.find('[data-test="meal-warning"]').exists()).toBe(false);
   });
 
   it('errors when the patient has no factor for the time', async () => {
@@ -186,12 +228,8 @@ describe('CalculatorPage', () => {
     const row = wrapper.get('[data-test="meal-row"]').text();
     expect(row).toContain('8.5');
     expect(row).toContain('2');
-    // the bar shows the last record
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('8.5 mmol/L');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('2 KE');
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
     expect(wrapper.find('[data-test="meal-row"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="empty"]').exists()).toBe(true);
   });
 
   it('floating Track blood button records blood sugar', async () => {
@@ -203,8 +241,9 @@ describe('CalculatorPage', () => {
     );
     await wrapper.get('[data-test="glucose-done"]').trigger('click');
     expect(wrapper.get('[data-test="meal-row"]').text()).toContain('9.2');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('9.2 mmol/L');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('0 KE');
+    expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="meal-ke"]').text()).toBe('');
+    expect(wrapper.get('[data-test="meal-dose"]').text()).toBe('');
   });
 
   it('wizard factor override changes the dose; empty uses the default', async () => {

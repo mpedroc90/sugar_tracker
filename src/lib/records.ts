@@ -4,6 +4,8 @@ import { nowAsTime } from '@/lib/schedule';
 /** One row of the table: a meal (KE may be 0) with its optional blood reading and stored result. */
 export interface RecordRow {
   id: string;
+  /** ISO timestamp of the record. */
+  at: string;
   time: string;
   glucose: number | '';
   ke: number;
@@ -66,24 +68,29 @@ interface MealRow {
   blood: { value: number | string } | null;
 }
 
-/** Records of the last 24 h, oldest first. */
-export async function listRecords(patientId: string, now = new Date()): Promise<RecordRow[]> {
-  const since = new Date(now.getTime() - HISTORY_HOURS * 3600 * 1000).toISOString();
+export const PAGE_SIZE = 20;
+
+/** One page of records, newest first. Pass the `at` of the last row as `before` for the next page. */
+export async function listRecords(
+  patientId: string,
+  { before, limit = PAGE_SIZE }: { before?: string; limit?: number } = {},
+): Promise<RecordRow[]> {
+  let q = supabase
+    .from('meals')
+    .select(
+      'id, eaten_at, ke, dose_total, carb_dose, correction_dose, ke_factor, correction_factor, blood:blood_measure_records(value)',
+    )
+    .eq('patient_id', patientId);
+  if (before) q = q.lt('eaten_at', before);
   const rows = unwrap(
-    (await supabase
-      .from('meals')
-      .select(
-        'id, eaten_at, ke, dose_total, carb_dose, correction_dose, ke_factor, correction_factor, blood:blood_measure_records(value)',
-      )
-      .eq('patient_id', patientId)
-      .gte('eaten_at', since)
-      .order('eaten_at')) as unknown as {
+    (await q.order('eaten_at', { ascending: false }).limit(limit)) as unknown as {
       data: MealRow[] | null;
       error: { message: string } | null;
     },
   );
   return rows.map((r) => ({
     id: r.id,
+    at: r.eaten_at,
     time: nowAsTime(new Date(r.eaten_at)),
     glucose: r.blood ? Number(r.blood.value) : '',
     ke: Number(r.ke),
