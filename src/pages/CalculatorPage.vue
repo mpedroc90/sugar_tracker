@@ -65,7 +65,29 @@
                   m.time
                 }}</span>
               </td>
-              <td class="text-right">{{ m.glucose === '' ? '—' : m.glucose }}</td>
+              <td
+                class="text-right"
+                :class="glucoseClass(m.glucose)"
+                :title="m.dose.warnings.join(' ')"
+                data-test="meal-glucose-cell"
+              >
+                <q-icon
+                  v-if="m.dose.warnings.length"
+                  name="warning"
+                  size="xs"
+                  class="q-mr-xs"
+                  :aria-label="m.dose.warnings.join(' ')"
+                  data-test="meal-warning"
+                />{{ m.glucose === '' ? '—' : m.glucose }}
+                <div
+                  v-for="w in m.dose.warnings"
+                  :key="w"
+                  class="text-caption text-weight-regular"
+                  data-test="meal-warning-text"
+                >
+                  {{ w }}
+                </div>
+              </td>
               <td class="text-right" data-test="meal-ke">{{ m.ke > 0 ? m.ke : '' }}</td>
               <td class="text-right text-weight-bold" data-test="meal-dose">
                 {{ m.ke > 0 ? m.dose.total : '' }}
@@ -685,6 +707,14 @@ const recordsError = ref('');
 const saving = ref(false);
 const saveError = ref('');
 let localId = 0;
+
+/** Low: red. High: orange. In range or empty: no class. */
+function glucoseClass(g: number | ''): string {
+  if (g === '') return '';
+  if (g < LOW_GLUCOSE_MMOL) return 'text-negative text-weight-bold';
+  if (g > HIGH_GLUCOSE_MMOL) return 'text-orange-9 text-weight-bold';
+  return '';
+}
 
 function glucoseWarnings(g: number | ''): string[] {
   if (g === '') return [];

@@ -174,6 +174,34 @@ describe('CalculatorPage', () => {
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(0);
   });
 
+  it('flags low and high glucose in the rows', async () => {
+    session.value = { user: { id: 'u1' } };
+    api.listPatients.mockResolvedValue([{ id: 'p1', name: 'Kid' }]);
+    api.getSettings.mockResolvedValue({ correction_target: 6, max_correction: 2 });
+    api.listFactors.mockResolvedValue([{ time_start: '00:00', time_end: '23:59', factor: 1 }]);
+    const row = (id: string, glucose: number) => ({
+      id,
+      at: new Date(2026, 11, 18, 8, 0).toISOString(),
+      time: '08:00',
+      glucose,
+      ke: 0,
+      total: 0,
+      carbDose: 0,
+      correctionDose: 0,
+      keFactor: 1,
+      correctionFactor: 10,
+    });
+    rec.listRecords.mockResolvedValue([row('a', 3.2), row('b', 15), row('c', 7)]);
+    const wrapper = mountPage();
+    await flushPromises();
+    const cells = wrapper.findAll('[data-test="meal-glucose-cell"]');
+    expect(cells[0]!.classes()).toContain('text-negative');
+    expect(cells[0]!.text()).toContain('low');
+    expect(cells[1]!.classes()).toContain('text-orange-9');
+    expect(cells[1]!.text()).toContain('high');
+    expect(cells[2]!.find('[data-test="meal-warning"]').exists()).toBe(false);
+  });
+
   it('errors when the patient has no factor for the time', async () => {
     session.value = { user: { id: 'u1' } };
     api.listPatients.mockResolvedValue([{ id: 'p1', name: 'Kid' }]);
