@@ -23,28 +23,28 @@
       <template v-if="round && !problem">
         <q-card flat bordered data-test="factors">
           <q-card-section class="q-pb-none text-subtitle2">
-            Your factors at {{ round.time }}
+            {{ t('practice.factorsAt', { time: round.time }) }}
           </q-card-section>
           <q-card-section>
             <div class="row q-col-gutter-sm">
               <div class="col-6">
-                <div class="text-caption text-grey-7">KE factor</div>
+                <div class="text-caption text-grey-7">{{ t('practice.keFactor') }}</div>
                 <div class="text-h6" data-test="ke-factor">{{ round.factors.keFactor }} IE/KE</div>
               </div>
               <div class="col-6">
-                <div class="text-caption text-grey-7">Correction factor</div>
+                <div class="text-caption text-grey-7">{{ t('practice.correctionFactor') }}</div>
                 <div class="text-h6" data-test="correction-factor">
-                  {{ round.factors.correctionFactor }} mmol/L per IE
+                  {{ round.factors.correctionFactor }} {{ t('practice.perIe') }}
                 </div>
               </div>
               <div class="col-6">
-                <div class="text-caption text-grey-7">Correction goal</div>
+                <div class="text-caption text-grey-7">{{ t('practice.goal') }}</div>
                 <div class="text-h6" data-test="goal">{{ round.factors.target }} mmol/L</div>
               </div>
               <div class="col-6">
-                <div class="text-caption text-grey-7">Correction max</div>
+                <div class="text-caption text-grey-7">{{ t('practice.max') }}</div>
                 <div class="text-h6" data-test="max">
-                  {{ round.factors.maxCorrection ?? 'none' }}
+                  {{ round.factors.maxCorrection ?? t('practice.none') }}
                   <span v-if="round.factors.maxCorrection !== null">IE</span>
                 </div>
               </div>
@@ -53,9 +53,9 @@
         </q-card>
 
         <q-card flat bordered>
-          <q-card-section class="q-pb-none text-subtitle2"
-            >Blood sugar so far (mmol/L)</q-card-section
-          >
+          <q-card-section class="q-pb-none text-subtitle2">{{
+            t('practice.chartTitle')
+          }}</q-card-section>
           <q-card-section class="q-pt-sm">
             <GlucoseChart :points="chartPoints" />
           </q-card-section>
@@ -63,15 +63,22 @@
 
         <q-card flat bordered>
           <q-card-section>
-            <div class="text-body1" data-test="question">
-              At <b>{{ round.time }}</b> blood sugar is <b>{{ round.glucose }} mmol/L</b> and you
-              eat <b>{{ round.ke }} KE</b>. How much insulin?
-            </div>
+            <i18n-t keypath="practice.question" tag="div" class="text-body1" data-test="question">
+              <template #time>
+                <b>{{ round.time }}</b>
+              </template>
+              <template #glucose>
+                <b>{{ round.glucose }} mmol/L</b>
+              </template>
+              <template #ke>
+                <b>{{ round.ke }} KE</b>
+              </template>
+            </i18n-t>
             <q-input
               v-model="answer"
               type="text"
               inputmode="decimal"
-              label="Insulin (IE)"
+              :label="t('practice.insulin')"
               outlined
               class="q-mt-md"
               :readonly="checked"
@@ -86,7 +93,7 @@
                   round
                   dense
                   icon="calculate"
-                  aria-label="Open calculator"
+                  :aria-label="t('practice.openCalculator')"
                   data-test="open-calc"
                   @click="calcOpen = true"
                 />
@@ -97,7 +104,7 @@
             <q-btn
               unelevated
               color="primary"
-              label="Check"
+              :label="t('practice.check')"
               class="full-width"
               size="lg"
               data-test="check"
@@ -109,37 +116,49 @@
         <q-card v-if="checked && solution" flat bordered data-test="feedback">
           <q-card-section :class="right ? 'bg-green-1 text-green-10' : 'bg-red-1 text-red-10'">
             <div class="text-h6" data-test="verdict">
-              {{ right ? 'Correct' : `Not quite. Answer: ${solution.dose.total} IE` }}
+              {{
+                right
+                  ? t('practice.correct')
+                  : t('practice.notQuite', { total: solution.dose.total })
+              }}
             </div>
           </q-card-section>
           <q-card-section class="column q-gutter-y-xs">
             <div v-if="solution.tooLow" data-test="too-low-line">
-              Blood sugar is {{ round.glucose }}, under {{ LOW_GLUCOSE_MMOL }} mmol/L. Treat the low
-              first: no insulin now, whatever the carbs.
+              {{ t('practice.tooLowLine', { glucose: round.glucose, low: LOW_GLUCOSE_MMOL }) }}
             </div>
             <template v-else>
               <div data-test="carb-line">
-                Carbs: {{ round.ke }} KE × {{ round.factors.keFactor }} =
-                {{ fmt(solution.dose.carbDose) }} IE
+                {{
+                  t('practice.carbLine', {
+                    ke: round.ke,
+                    factor: round.factors.keFactor,
+                    dose: fmt(solution.dose.carbDose),
+                  })
+                }}
               </div>
               <div v-if="solution.rebound" data-test="rebound-line">
-                Correction skipped: low of {{ recent!.value }} at {{ recent!.time }}, under 2 hours
-                before the meal. The liver is releasing sugar, so the rise is not a real high.
+                {{ t('practice.reboundLine', { value: recent!.value, time: recent!.time }) }}
               </div>
               <div v-else data-test="correction-line">
-                Correction: ({{ round.glucose }} − {{ round.factors.target }}) ÷
-                {{ round.factors.correctionFactor }} = {{ fmt(solution.dose.correctionDose) }} IE
+                {{
+                  t('practice.correctionLine', {
+                    glucose: round.glucose,
+                    target: round.factors.target,
+                    factor: round.factors.correctionFactor,
+                    dose: fmt(solution.dose.correctionDose),
+                  })
+                }}
               </div>
             </template>
             <div v-if="oldLow" class="text-caption text-grey-8" data-test="old-low-line">
-              The low of {{ oldLow.value }} at {{ oldLow.time }} was more than 2 hours before the
-              meal, so it no longer blocks the correction.
+              {{ t('practice.oldLow', { value: oldLow.value, time: oldLow.time }) }}
             </div>
             <div v-for="w in solution.dose.warnings" :key="w" class="text-caption text-grey-8">
               {{ w }}
             </div>
             <div class="text-weight-medium" data-test="total-line">
-              Total {{ solution.dose.total }} IE (rounded to {{ round.factors.step }})
+              {{ t('practice.total', { total: solution.dose.total, step: round.factors.step }) }}
             </div>
             <div v-if="tip" class="text-caption text-negative" data-test="tip">{{ tip }}</div>
           </q-card-section>
@@ -147,7 +166,7 @@
             <q-btn
               unelevated
               color="primary"
-              label="Next"
+              :label="t('common.next')"
               class="full-width"
               size="lg"
               data-test="next"
@@ -163,6 +182,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import CalculatorSheet from '@/components/CalculatorSheet.vue';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { factorForTime } from '@/lib/factors';
@@ -180,6 +200,7 @@ import {
 } from '@/lib/practice';
 import { useSelectedPatient } from '@/lib/selectedPatient';
 
+const { t } = useI18n();
 const local = loadLocalSettings();
 const { factors: pf, loadError, source, patientId, label, pickerOpen } = useSelectedPatient();
 
@@ -188,10 +209,10 @@ const schedule = computed(() => buildSchedule(source.value, pf.value, local));
 // A chosen patient whose factors have not arrived yet must not fall back to this device's.
 const problem = computed(() => {
   if (loadError.value) return loadError.value;
-  if (patientId.value && !pf.value) return 'Loading factors…';
+  if (patientId.value && !pf.value) return t('practice.loading');
   const s = schedule.value;
-  if (s.target === null) return 'No correction target set for this patient.';
-  if (s.ke.length === 0 || s.correction.length === 0) return 'No factors set for this patient.';
+  if (s.target === null) return t('practice.noTarget');
+  if (s.ke.length === 0 || s.correction.length === 0) return t('practice.noFactors');
   return '';
 });
 
@@ -255,7 +276,7 @@ function check() {
   if (checked.value || !solution.value) return;
   const value = parseDose(answer.value);
   if (value === null) {
-    inputError.value = 'Enter the dose as a number';
+    inputError.value = t('practice.enterNumber');
     return;
   }
   inputError.value = '';
@@ -271,14 +292,14 @@ function check() {
 const tip = computed(() => {
   const s = solution.value;
   if (right.value || !s || answerGiven.value === null) return '';
-  if (s.tooLow) return 'Under 3.9 mmol/L the answer is 0 IE. Treat the low before any insulin.';
+  if (s.tooLow) return t('practice.tipLow');
   if (s.rebound && isCorrect(answerGiven.value, s.withCorrection.total)) {
-    return 'You corrected the rebound. Within 2 hours of a low, give the carb dose only.';
+    return t('practice.tipRebound');
   }
   const step = round.value!.factors.step;
   const carbsOnly = Math.round(s.dose.carbDose / step) * step;
   if (!s.rebound && isCorrect(answerGiven.value, carbsOnly)) {
-    return 'You skipped the correction, but no low in the 2 hours before the meal blocks it.';
+    return t('practice.tipSkipped');
   }
   return '';
 });

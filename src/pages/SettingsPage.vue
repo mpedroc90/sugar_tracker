@@ -4,7 +4,9 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/lib/auth';
 import { trimTime, validateWindows, type FactorRow } from '@/lib/factors';
 import { getSettings, listFactors, replaceFactors, saveSettings } from '@/lib/patients';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { session, ready } = useAuth();
@@ -39,7 +41,7 @@ async function load() {
     ke.splice(0, ke.length, ...keRows.map(norm));
     correction.splice(0, correction.length, ...corrRows.map(norm));
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not load settings';
+    error.value = e instanceof Error ? e.message : t('settings.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -52,13 +54,13 @@ async function save() {
   error.value = '';
   saved.value = false;
   if (maxCorrection.value === '' || Number(maxCorrection.value) < 0)
-    return void (error.value = 'Max correction must be 0 or more');
+    return void (error.value = t('settings.maxInvalid'));
   if (correctionTarget.value === '' || !(Number(correctionTarget.value) > 0))
-    return void (error.value = 'Correction target must be above 0');
+    return void (error.value = t('settings.targetInvalid'));
   const keErr = validateWindows(ke);
-  if (keErr) return void (error.value = `KE factors: ${keErr}`);
+  if (keErr) return void (error.value = t('settings.keErr', { msg: keErr }));
   const corrErr = validateWindows(correction);
-  if (corrErr) return void (error.value = `Correction factors: ${corrErr}`);
+  if (corrErr) return void (error.value = t('settings.corrErr', { msg: corrErr }));
 
   saving.value = true;
   try {
@@ -77,7 +79,7 @@ async function save() {
     await replaceFactors(patientId, 'correction', clean(correction));
     saved.value = true;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not save';
+    error.value = e instanceof Error ? e.message : t('settings.saveFailed');
   } finally {
     saving.value = false;
   }
@@ -100,19 +102,19 @@ onMounted(() => {
   <q-page class="q-pa-md">
     <div class="settings column q-gutter-md">
       <div class="row items-center">
-        <q-btn flat dense round icon="arrow_back" to="/patients" aria-label="Back" />
-        <div class="text-h6">Settings</div>
+        <q-btn flat dense round icon="arrow_back" to="/patients" :aria-label="t('settings.back')" />
+        <div class="text-h6">{{ t('settings.title') }}</div>
       </div>
 
       <q-spinner v-if="loading" />
       <q-form v-else class="column q-gutter-md" @submit.prevent="save">
         <q-card flat bordered>
           <q-card-section class="q-gutter-sm">
-            <div class="text-subtitle1">Correction</div>
+            <div class="text-subtitle1">{{ t('settings.correction') }}</div>
             <q-input
               v-model.number="correctionTarget"
               type="number"
-              label="Correction target (mmol/L)"
+              :label="t('settings.target')"
               outlined
               dense
               step="0.1"
@@ -121,7 +123,7 @@ onMounted(() => {
             <q-input
               v-model.number="maxCorrection"
               type="number"
-              label="Max correction (IE)"
+              :label="t('settings.maxCorrection')"
               outlined
               dense
               step="0.1"
@@ -132,10 +134,10 @@ onMounted(() => {
 
         <q-card
           v-for="group in [
-            { key: 'ke', title: 'KE factors (IE per 1 KE)', rows: ke },
+            { key: 'ke', title: t('settings.keFactors'), rows: ke },
             {
               key: 'correction',
-              title: 'Correction factors (1 IE lowers by … mmol/L)',
+              title: t('settings.correctionFactors'),
               rows: correction,
             },
           ]"
@@ -151,12 +153,26 @@ onMounted(() => {
               class="row q-gutter-xs no-wrap items-center"
               :data-test="`${group.key}-row`"
             >
-              <q-input v-model="r.time_start" type="time" label="From" outlined dense class="col" />
-              <q-input v-model="r.time_end" type="time" label="To" outlined dense class="col" />
+              <q-input
+                v-model="r.time_start"
+                type="time"
+                :label="t('settings.from')"
+                outlined
+                dense
+                class="col"
+              />
+              <q-input
+                v-model="r.time_end"
+                type="time"
+                :label="t('settings.to')"
+                outlined
+                dense
+                class="col"
+              />
               <q-input
                 v-model.number="r.factor"
                 type="number"
-                label="Factor"
+                :label="t('settings.factor')"
                 outlined
                 dense
                 step="0.1"
@@ -167,7 +183,7 @@ onMounted(() => {
                 dense
                 round
                 icon="delete"
-                aria-label="Remove row"
+                :aria-label="t('settings.removeRow')"
                 @click="removeRow(group.rows, i)"
               />
             </div>
@@ -175,7 +191,7 @@ onMounted(() => {
               flat
               no-caps
               color="primary"
-              label="Add time window"
+              :label="t('settings.addWindow')"
               :data-test="`add-${group.key}`"
               @click="addRow(group.rows)"
             />
@@ -186,9 +202,15 @@ onMounted(() => {
           {{ error }}
         </q-banner>
         <q-banner v-if="saved" class="bg-positive text-white" rounded data-test="saved">
-          Saved
+          {{ t('common.saved') }}
         </q-banner>
-        <q-btn type="submit" color="primary" label="Save" :loading="saving" data-test="save" />
+        <q-btn
+          type="submit"
+          color="primary"
+          :label="t('common.save')"
+          :loading="saving"
+          data-test="save"
+        />
       </q-form>
     </div>
   </q-page>

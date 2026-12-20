@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 /** A schedule entry: factor applies from `from` (hour 0-24, decimals ok) until the next entry. */
 export interface Band {
   from: number;
@@ -44,19 +46,19 @@ export class InvalidDoseInputError extends Error {}
 
 function assertPositive(name: string, value: number): void {
   if (!Number.isFinite(value) || value <= 0) {
-    throw new InvalidDoseInputError(`${name} must be greater than 0`);
+    throw new InvalidDoseInputError(t('errors.mustBeAbove0', { name }));
   }
 }
 
 function assertNonNegative(name: string, value: number): void {
   if (!Number.isFinite(value) || value < 0) {
-    throw new InvalidDoseInputError(`${name} must be 0 or more`);
+    throw new InvalidDoseInputError(t('errors.mustBe0OrMore', { name }));
   }
 }
 
 /** Factor in effect at `hour` (0-24). Before the first band, the last band (previous day) applies. */
 export function factorAt(bands: Band[], hour: number): number {
-  if (bands.length === 0) throw new InvalidDoseInputError('No factor bands defined');
+  if (bands.length === 0) throw new InvalidDoseInputError(t('errors.noBands'));
   const sorted = [...bands].sort((a, b) => a.from - b.from);
   let current = sorted[sorted.length - 1]!;
   for (const band of sorted) {
@@ -73,14 +75,14 @@ export function calculateDose(input: DoseInput): DoseResult {
   const insulinOnBoard = input.insulinOnBoard ?? 0;
   const step = input.step ?? 0.5;
 
-  assertNonNegative('KE', ke);
-  assertPositive('KE factor', keFactor);
-  assertPositive('Correction factor', correctionFactor);
-  assertPositive('Target glucose', target);
-  assertNonNegative('Insulin on board', insulinOnBoard);
-  assertPositive('Rounding step', step);
-  if (glucose !== null) assertPositive('Glucose', glucose);
-  if (maxCorrection !== null) assertNonNegative('Max correction', maxCorrection);
+  assertNonNegative(t('fields.ke'), ke);
+  assertPositive(t('fields.keFactor'), keFactor);
+  assertPositive(t('fields.correctionFactor'), correctionFactor);
+  assertPositive(t('fields.target'), target);
+  assertNonNegative(t('fields.insulinOnBoard'), insulinOnBoard);
+  assertPositive(t('fields.step'), step);
+  if (glucose !== null) assertPositive(t('fields.glucose'), glucose);
+  if (maxCorrection !== null) assertNonNegative(t('fields.maxCorrection'), maxCorrection);
 
   const warnings: string[] = [];
 
@@ -89,7 +91,7 @@ export function calculateDose(input: DoseInput): DoseResult {
     glucose === null || !applyCorrection ? 0 : (glucose - target) / correctionFactor;
   if (maxCorrection !== null && correctionDose > maxCorrection) {
     correctionDose = maxCorrection;
-    warnings.push(`Correction capped at the maximum of ${maxCorrection} IE.`);
+    warnings.push(t('dose.capped', { max: maxCorrection }));
   }
 
   const unclamped = carbDose + correctionDose - insulinOnBoard;
@@ -97,17 +99,13 @@ export function calculateDose(input: DoseInput): DoseResult {
   const total = Math.round(rawTotal / step) * step;
 
   if (glucose !== null && glucose < LOW_GLUCOSE_MMOL) {
-    warnings.push(
-      'Glucose is low (under 3.9 mmol/L). Treat the low first and ask your care team before dosing.',
-    );
+    warnings.push(t('dose.low'));
   }
   if (glucose !== null && glucose > HIGH_GLUCOSE_MMOL) {
-    warnings.push(
-      'Glucose is high (over 13.9 mmol/L). Check for ketones if advised by your care team.',
-    );
+    warnings.push(t('dose.high'));
   }
   if (unclamped < 0) {
-    warnings.push('Insulin on board covers this need. Suggested dose is 0.');
+    warnings.push(t('dose.iobCovers'));
   }
 
   return {

@@ -19,20 +19,26 @@
             :text-color="k.text"
             :icon="k.icon"
             :label="k.icon ? undefined : k.label"
-            :aria-label="k.aria ?? k.label"
+            :aria-label="k.aria ? t(k.aria) : k.label"
             :data-test="`calc-${k.label}`"
             @click="press(k.label)"
           />
         </div>
       </q-card-section>
       <q-card-actions class="q-px-md q-pb-md">
-        <q-btn flat no-caps label="Cancel" data-test="calc-cancel" @click="close(false)" />
+        <q-btn
+          flat
+          no-caps
+          :label="t('common.cancel')"
+          data-test="calc-cancel"
+          @click="close(false)"
+        />
         <q-space />
         <q-btn
           unelevated
           color="primary"
           no-caps
-          label="Use result"
+          :label="t('calc.useResult')"
           :disable="result === null"
           data-test="calc-use"
           @click="use"
@@ -45,7 +51,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { evaluate } from '@/lib/practice';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{
   'update:modelValue': [boolean];
@@ -63,7 +71,7 @@ const fn = { color: 'grey-3', text: 'grey-9' };
 const op = { color: 'blue-1', text: 'primary' };
 const num = { color: 'white', text: 'grey-10' };
 const KEYS: Key[] = [
-  { label: 'C', ...fn, aria: 'Clear' },
+  { label: 'C', ...fn, aria: 'calc.clear' },
   { label: '(', ...fn },
   { label: ')', ...fn },
   { label: '÷', ...op },
@@ -81,7 +89,7 @@ const KEYS: Key[] = [
   { label: '+', ...op },
   { label: '0', ...num },
   { label: '.', ...num },
-  { label: '⌫', ...fn, icon: 'backspace', aria: 'Delete' },
+  { label: '⌫', ...fn, icon: 'backspace', aria: 'calc.delete' },
   { label: '=', color: 'primary', text: 'white' },
 ];
 

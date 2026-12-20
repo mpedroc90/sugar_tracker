@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 export interface FactorRow {
   time_start: string;
   time_end: string;
@@ -30,15 +32,15 @@ export const trimTime = (t: string): string => t.slice(0, 5);
 export function validateWindows(rows: FactorRow[]): string | null {
   for (const [i, r] of rows.entries()) {
     const n = i + 1;
-    if (!r.time_start || !r.time_end) return `Row ${n}: set start and end time`;
-    if (r.time_start === r.time_end) return `Row ${n}: start and end must differ`;
-    if (r.factor === '' || !(Number(r.factor) > 0)) return `Row ${n}: factor must be above 0`;
+    if (!r.time_start || !r.time_end) return t('errors.rowTimes', { n });
+    if (r.time_start === r.time_end) return t('errors.rowDiffer', { n });
+    if (r.factor === '' || !(Number(r.factor) > 0)) return t('errors.rowFactor', { n });
   }
   const all = rows.map((r) => intervals(r.time_start, r.time_end));
   for (let i = 0; i < all.length; i++) {
     for (let j = i + 1; j < all.length; j++) {
       const clash = all[i]!.some(([a, b]) => all[j]!.some(([c, d]) => a < d && c < b));
-      if (clash) return `Rows ${i + 1} and ${j + 1} overlap`;
+      if (clash) return t('errors.rowsOverlap', { a: i + 1, b: j + 1 });
     }
   }
   return null;

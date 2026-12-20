@@ -3,7 +3,7 @@
     :viewBox="`0 0 ${W} ${H}`"
     class="glucose-chart"
     role="img"
-    :aria-label="`Blood sugar chart, ${points.length} readings`"
+    :aria-label="t('chart.label', { n: points.length })"
     data-test="glucose-chart"
   >
     <!-- in-range band -->
@@ -44,8 +44,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { HIGH_GLUCOSE_MMOL, LOW_GLUCOSE_MMOL } from '@/lib/insulin';
 
+const { t } = useI18n();
 const props = defineProps<{ points: { time: string; value: number }[] }>();
 
 const W = 320;
