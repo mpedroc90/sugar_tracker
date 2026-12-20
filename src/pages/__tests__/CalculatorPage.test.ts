@@ -24,6 +24,7 @@ const rec = vi.hoisted(() => ({
   listRecords: vi.fn(),
   addRecord: vi.fn(),
   deleteRecord: vi.fn(),
+  updateRecord: vi.fn(),
 }));
 vi.mock('@/lib/records', () => rec);
 
@@ -169,9 +170,47 @@ describe('CalculatorPage', () => {
     expect(wrapper.get('[data-test="meal-date"]').text()).toContain('Dec');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(1);
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
+    expect(rec.deleteRecord).not.toHaveBeenCalled();
+    await wrapper.get('[data-test="remove-confirm-btn"]').trigger('click');
     await flushPromises();
     expect(rec.deleteRecord).toHaveBeenCalledWith('m1');
     expect(wrapper.findAll('[data-test="meal-row"]')).toHaveLength(0);
+  });
+
+  it('edits a saved row through the same wizard and saves over it', async () => {
+    session.value = { user: { id: 'u1' } };
+    api.listPatients.mockResolvedValue([{ id: 'p1', name: 'Kid' }]);
+    api.getSettings.mockResolvedValue({ correction_target: 6, max_correction: 2 });
+    api.listFactors.mockResolvedValue([{ time_start: '00:00', time_end: '23:59', factor: 1 }]);
+    rec.listRecords.mockResolvedValue([
+      {
+        id: 'm1',
+        at: new Date(2026, 11, 18, 8, 0).toISOString(),
+        time: '08:00',
+        glucose: 7,
+        ke: 3,
+        total: 3.5,
+        carbDose: 3,
+        correctionDose: 0.5,
+        keFactor: 1,
+        correctionFactor: 10,
+        correctionApplied: true,
+      },
+    ]);
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('[data-test="meal-edit"]').trigger('click');
+    const glucose = wrapper.findComponent('[data-test="meal-glucose"]') as VueWrapper;
+    glucose.vm.$emit('update:modelValue', '9');
+    await wrapper.get('[data-test="meal-next"]').trigger('click'); // -> carbs
+    await wrapper.get('[data-test="meal-next"]').trigger('click'); // -> dose
+    await wrapper.get('[data-test="meal-save"]').trigger('click');
+    await flushPromises();
+    expect(rec.addRecord).not.toHaveBeenCalled();
+    expect(rec.updateRecord).toHaveBeenCalledWith(
+      'm1',
+      expect.objectContaining({ glucose: 9, ke: 3, time: '08:00', date: '2026-12-18' }),
+    );
   });
 
   it('flags low and high glucose in the rows', async () => {
@@ -229,6 +268,8 @@ describe('CalculatorPage', () => {
     expect(row).toContain('8.5');
     expect(row).toContain('2');
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
+    await wrapper.get('[data-test="remove-confirm-btn"]').trigger('click');
+    await flushPromises();
     expect(wrapper.find('[data-test="meal-row"]').exists()).toBe(false);
   });
 

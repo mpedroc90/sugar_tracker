@@ -92,7 +92,17 @@
               <td class="text-right text-weight-bold" data-test="meal-dose">
                 {{ m.ke > 0 ? m.dose.total : '' }}
               </td>
-              <td class="text-right">
+              <td class="text-right text-no-wrap">
+                <q-btn
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="edit"
+                  aria-label="Edit entry"
+                  data-test="meal-edit"
+                  @click="openEdit(m)"
+                />
                 <q-btn
                   flat
                   dense
@@ -101,7 +111,7 @@
                   icon="close"
                   aria-label="Remove meal"
                   data-test="meal-remove"
-                  @click="removeMeal(m)"
+                  @click="toRemove = m"
                 />
               </td>
             </tr>
@@ -383,7 +393,7 @@
                 unelevated
                 no-caps
                 color="primary"
-                label="Add to table"
+                :label="editing ? 'Save changes' : 'Add to table'"
                 :disable="!result.ok || saving"
                 :loading="saving"
                 data-test="meal-save"
@@ -448,6 +458,27 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- Confirm remove -->
+    <q-dialog :model-value="!!toRemove" @update:model-value="toRemove = null">
+      <q-card data-test="remove-confirm">
+        <q-card-section>
+          <div class="text-subtitle1">Remove this entry?</div>
+          <div class="text-grey-7">{{ toRemove?.time }} · This cannot be undone.</div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat no-caps label="Cancel" data-test="remove-cancel" @click="toRemove = null" />
+          <q-btn
+            flat
+            no-caps
+            color="negative"
+            label="Remove"
+            data-test="remove-confirm-btn"
+            @click="confirmRemove"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -461,6 +492,7 @@ import {
   type RecordRow,
   addRecord,
   deleteRecord,
+  updateRecord,
   listRecords,
   timeToDate,
 } from '@/lib/records';
@@ -676,6 +708,7 @@ interface Meal {
   dose: Pick<DoseResult, 'total' | 'carbDose' | 'correctionDose' | 'warnings'>;
   keFactor: number;
   correctionFactor: number;
+  correctionApplied?: boolean | undefined;
 }
 /** Newest first. */
 const meals = ref<Meal[]>([]);
@@ -700,6 +733,7 @@ function rowToMeal(r: RecordRow): Meal {
     },
     keFactor: r.keFactor,
     correctionFactor: r.correctionFactor,
+    correctionApplied: r.correctionApplied,
   };
 }
 const loadingRecords = ref(false);
@@ -777,17 +811,19 @@ async function recordMeal(): Promise<string | null> {
     keFactor: r.keFactor,
     correctionFactor: r.correctionFactor,
   };
+  const edited = editing.value;
   if (persisted.value && patientId.value) {
     saving.value = true;
     try {
-      await addRecord({
-        patientId: patientId.value,
+      const values = {
         ...entry,
         total: r.dose.total,
         carbDose: r.dose.carbDose,
         correctionDose: r.dose.correctionDose,
         correctionApplied: applyCorrection.value,
-      });
+      };
+      if (edited) await updateRecord(edited.id, values);
+      else await addRecord({ patientId: patientId.value, ...values });
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not save the record';
     } finally {
@@ -796,13 +832,29 @@ async function recordMeal(): Promise<string | null> {
     await loadRecords();
     return null;
   }
-  meals.value.unshift({
-    id: `local-${localId++}`,
+  const meal: Meal = {
+    id: edited ? edited.id : `local-${localId++}`,
     at: timeToDate(entry.time, new Date(), entry.date).toISOString(),
     ...entry,
     dose: r.dose,
-  });
+    correctionApplied: applyCorrection.value,
+  };
+  if (edited) {
+    meals.value = [...meals.value.filter((x) => x.id !== edited.id), meal].sort((a, b) =>
+      b.at.localeCompare(a.at),
+    );
+  } else {
+    meals.value.unshift(meal);
+  }
   return null;
+}
+
+const toRemove = ref<Meal | null>(null);
+
+async function confirmRemove() {
+  const m = toRemove.value;
+  toRemove.value = null;
+  if (m) await removeMeal(m);
 }
 
 async function removeMeal(m: Meal) {
@@ -834,12 +886,32 @@ const mealGlucoseOk = computed(
   () => mealGlucose.value.trim() === '' || parseNum(mealGlucose.value) > 0,
 );
 
+/** The row being edited; null when adding a new one. */
+const editing = ref<Meal | null>(null);
+
 function openMeal() {
+  editing.value = null;
   reset();
   setNow();
   saveError.value = '';
   mealGlucose.value = '';
   keDraft.value = '';
+  mealStep.value = 1;
+  mealDialog.value = true;
+}
+/** Loads a row into the same wizard; the last step saves it over the original. */
+function openEdit(m: Meal) {
+  editing.value = m;
+  reset();
+  const d = new Date(m.at);
+  date.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  time.value = m.time;
+  glucose.value = m.glucose;
+  mealGlucose.value = m.glucose === '' ? '' : String(m.glucose);
+  keEntries.value = m.ke > 0 ? [m.ke] : [];
+  applyCorrection.value = m.correctionApplied !== false;
+  keDraft.value = '';
+  saveError.value = '';
   mealStep.value = 1;
   mealDialog.value = true;
 }
@@ -859,6 +931,7 @@ async function saveMeal() {
     return;
   }
   mealDialog.value = false;
+  editing.value = null;
   reset();
   setNow();
 }
