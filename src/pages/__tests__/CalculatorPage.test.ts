@@ -81,11 +81,11 @@ describe('CalculatorPage', () => {
     _resetSelectedPatient();
   });
 
-  it('shows disclaimer and an empty state before any record', () => {
+  it('shows the disclaimer and no last-record card', () => {
     const wrapper = mountPage();
     expect(wrapper.find('[data-test="disclaimer"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="empty"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="total"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="empty"]').exists()).toBe(false);
   });
 
   it('main page has only the floating actions: no blood, KE or settings cards', () => {
@@ -140,7 +140,6 @@ describe('CalculatorPage', () => {
         correctionApplied: true,
       }),
     );
-    expect(wrapper.get('[data-test="total"]').text()).toContain('2'); // 2 KE x factor 1
   });
 
   it('loads saved records for the patient and removes one through the api', async () => {
@@ -201,12 +200,8 @@ describe('CalculatorPage', () => {
     const row = wrapper.get('[data-test="meal-row"]').text();
     expect(row).toContain('8.5');
     expect(row).toContain('2');
-    // the bar shows the last record
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('8.5 mmol/L');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('2 KE');
     await wrapper.get('[data-test="meal-remove"]').trigger('click');
     expect(wrapper.find('[data-test="meal-row"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="empty"]').exists()).toBe(true);
   });
 
   it('floating Track blood button records blood sugar', async () => {
@@ -221,8 +216,6 @@ describe('CalculatorPage', () => {
     expect(wrapper.find('[data-test="icon-blood"]').exists()).toBe(true);
     expect(wrapper.get('[data-test="meal-ke"]').text()).toBe('');
     expect(wrapper.get('[data-test="meal-dose"]').text()).toBe('');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('9.2 mmol/L');
-    expect(wrapper.get('[data-test="inputs"]').text()).toContain('0 KE');
   });
 
   it('wizard factor override changes the dose; empty uses the default', async () => {

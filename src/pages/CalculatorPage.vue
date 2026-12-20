@@ -133,41 +133,8 @@
             @click="openMeal"
           />
         </div>
-        <q-card
-          flat
-          square
-          class="full-width result"
-          :class="result.ok ? 'bg-teal-1' : 'bg-red-1'"
-          data-test="result"
-        >
-          <q-card-section v-if="result.ok && lastMeal" class="q-pb-sm">
-            <div class="text-caption">Last record · {{ lastMeal.time }}</div>
-            <div class="text-h3 text-weight-bold" data-test="total">
-              {{ lastMeal.dose.total }} <span class="text-h6">IE</span>
-            </div>
-            <div class="text-caption q-mt-xs" data-test="inputs">
-              Blood {{ lastMeal.glucose === '' ? '—' : `${lastMeal.glucose} mmol/L` }} ·
-              {{ lastMeal.ke }} KE
-            </div>
-            <div class="text-caption" data-test="breakdown">
-              KE {{ fmt(lastMeal.dose.carbDose) }} (× {{ lastMeal.keFactor }}) · correction
-              {{ fmt(lastMeal.dose.correctionDose) }}
-            </div>
-            <q-banner
-              v-for="w in lastMeal.dose.warnings"
-              :key="w"
-              dense
-              rounded
-              class="bg-orange-2 q-mt-sm"
-              data-test="warning"
-              >{{ w }}</q-banner
-            >
-          </q-card-section>
-          <q-card-section v-else-if="result.ok" class="q-pb-sm text-grey-8" data-test="empty">
-            <div class="text-subtitle1">No records yet</div>
-            <div class="text-caption">Track blood or add a meal with the buttons above.</div>
-          </q-card-section>
-          <q-card-section v-else class="text-negative" data-test="error">
+        <q-card v-if="!result.ok" flat square class="full-width result bg-red-1" data-test="result">
+          <q-card-section class="text-negative" data-test="error">
             {{ result.error }}
             <router-link v-if="source === 'patient'" :to="`/patients/${patientId}/settings`">
               Open factors
@@ -675,8 +642,6 @@ const result = computed<Result>(() => {
   }
 });
 
-const fmt = (n: number) => Number(n.toFixed(2));
-
 // --- Records: saved per patient, in memory for "This device". ---
 interface Meal {
   id: string;
@@ -692,7 +657,6 @@ interface Meal {
 }
 /** Newest first. */
 const meals = ref<Meal[]>([]);
-const lastMeal = computed(() => meals.value[0] ?? null);
 const hasMore = ref(false);
 let loadingMore = false;
 
