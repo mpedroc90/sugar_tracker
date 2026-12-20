@@ -24,14 +24,16 @@
       </div>
 
       <q-card v-if="chartPoints.length" flat bordered>
-        <q-card-section class="q-pb-none text-subtitle2">Blood sugar (mmol/L)</q-card-section>
+        <q-card-section class="q-pb-none text-subtitle2">{{
+          t('calculator.bloodSugar')
+        }}</q-card-section>
         <q-card-section class="q-pt-sm">
           <GlucoseChart :points="chartPoints" />
         </q-card-section>
       </q-card>
 
       <div v-if="loadingRecords" class="text-caption text-grey-7" data-test="records-loading">
-        Loading records…
+        {{ t('calculator.loadingRecords') }}
       </div>
       <div v-if="recordsError" class="text-negative" data-test="records-error">
         {{ recordsError }}
@@ -42,10 +44,10 @@
           <thead>
             <tr>
               <th class="text-left" />
-              <th class="text-left">Date</th>
-              <th class="text-right">Blood</th>
-              <th class="text-right">KE</th>
-              <th class="text-right">Dose</th>
+              <th class="text-left">{{ t('calculator.date') }}</th>
+              <th class="text-right">{{ t('calculator.blood') }}</th>
+              <th class="text-right">{{ t('calculator.ke') }}</th>
+              <th class="text-right">{{ t('calculator.dose') }}</th>
               <th />
             </tr>
           </thead>
@@ -56,7 +58,7 @@
                   :name="m.ke > 0 ? 'restaurant' : 'bloodtype'"
                   :color="m.ke > 0 ? 'primary' : 'red-7'"
                   size="sm"
-                  :aria-label="m.ke > 0 ? 'Meal' : 'Blood measure'"
+                  :aria-label="m.ke > 0 ? t('calculator.meal') : t('calculator.bloodMeasure')"
                   :data-test="m.ke > 0 ? 'icon-meal' : 'icon-blood'"
                 />
               </td>
@@ -99,7 +101,7 @@
                   round
                   size="sm"
                   icon="edit"
-                  aria-label="Edit entry"
+                  :aria-label="t('calculator.editEntry')"
                   data-test="meal-edit"
                   @click="openEdit(m)"
                 />
@@ -109,7 +111,7 @@
                   round
                   size="sm"
                   icon="close"
-                  aria-label="Remove meal"
+                  :aria-label="t('calculator.removeMeal')"
                   data-test="meal-remove"
                   @click="toRemove = m"
                 />
@@ -129,18 +131,13 @@
           </template>
         </q-infinite-scroll>
         <div class="text-caption text-grey-7 q-pa-sm" data-test="records-note">
-          {{
-            persisted
-              ? 'Saved for this patient. Scroll down for older records.'
-              : 'Cleared when you close the app. Choose a patient to save records.'
-          }}
+          {{ persisted ? t('calculator.noteSaved') : t('calculator.noteLocal') }}
         </div>
       </q-card>
 
       <div class="text-caption text-grey-7" data-test="disclaimer">
-        Estimate only. Not medical advice. Factors must come from your care team. Always check the
-        dose before injecting.
-        {{ persisted ? 'Records are saved for this patient.' : 'Nothing here is saved.' }}
+        {{ t('calculator.disclaimer') }}
+        {{ persisted ? t('calculator.disclaimerSaved') : t('calculator.disclaimerLocal') }}
       </div>
     </div>
 
@@ -152,7 +149,7 @@
             fab
             color="red-7"
             icon="bloodtype"
-            aria-label="Track blood"
+            :aria-label="t('calculator.trackBlood')"
             data-test="track-blood"
             @click="openGlucose"
           />
@@ -160,7 +157,7 @@
             fab
             color="primary"
             icon="restaurant"
-            aria-label="Add meal"
+            :aria-label="t('calculator.addMeal')"
             data-test="add-meal"
             @click="openMeal"
           />
@@ -169,7 +166,7 @@
           <q-card-section class="text-negative" data-test="error">
             {{ result.error }}
             <router-link v-if="source === 'patient'" :to="`/patients/${patientId}/settings`">
-              Open factors
+              {{ t('calculator.openFactors') }}
             </router-link>
           </q-card-section>
         </q-card>
@@ -180,12 +177,17 @@
     <q-dialog v-model="mealDialog" position="bottom">
       <q-card class="sheet">
         <q-stepper v-model="mealStep" flat animated alternative-labels data-test="meal-stepper">
-          <q-step :name="1" title="Blood sugar" icon="bloodtype" :done="mealStep > 1">
+          <q-step
+            :name="1"
+            :title="t('calculator.stepBlood')"
+            icon="bloodtype"
+            :done="mealStep > 1"
+          >
             <q-input
               v-model="mealGlucose"
               type="text"
               inputmode="decimal"
-              label="mmol/L (leave empty to skip)"
+              :label="t('calculator.glucoseLabel')"
               outlined
               data-test="meal-glucose"
               @keyup.enter="mealNext"
@@ -195,7 +197,7 @@
                 <q-input
                   v-model="date"
                   type="date"
-                  label="Date"
+                  :label="t('common.date')"
                   stack-label
                   outlined
                   data-test="meal-date"
@@ -205,7 +207,7 @@
                 <q-input
                   v-model="time"
                   type="time"
-                  label="Time"
+                  :label="t('common.time')"
                   stack-label
                   outlined
                   data-test="meal-time"
@@ -213,7 +215,12 @@
               </div>
             </div>
           </q-step>
-          <q-step :name="2" title="Carbs" icon="restaurant" :done="mealStep > 2">
+          <q-step
+            :name="2"
+            :title="t('calculator.stepCarbs')"
+            icon="restaurant"
+            :done="mealStep > 2"
+          >
             <div class="text-h5 text-weight-bold q-mb-sm" data-test="meal-ke-total">
               {{ keTotal }} KE
             </div>
@@ -234,7 +241,7 @@
               v-model="keDraft"
               type="text"
               inputmode="decimal"
-              label="Other amount (KE)"
+              :label="t('calculator.otherAmount')"
               outlined
               class="q-mt-md"
               data-test="meal-ke-input"
@@ -246,7 +253,7 @@
                   round
                   icon="add_circle"
                   color="teal-7"
-                  aria-label="Add amount"
+                  :aria-label="t('calculator.addAmount')"
                   :disable="!keDraftValid"
                   @click="addKe(parseNum(keDraft))"
                 />
@@ -268,7 +275,7 @@
             <q-separator class="q-my-md" />
             <q-checkbox
               v-model="applyCorrection"
-              label="Apply correction"
+              :label="t('calculator.applyCorrection')"
               data-test="meal-apply-correction"
             />
             <q-expansion-item
@@ -280,17 +287,20 @@
             >
               <template #header>
                 <q-item-section>
-                  Factors
+                  {{ t('calculator.factors') }}
                   <q-item-label v-if="result.ok" caption>
                     KE × {{ result.keFactor
                     }}<template v-if="applyCorrection">
-                      · correction {{ result.correctionFactor }}</template
+                      ·
+                      {{
+                        t('calculator.correctionShort', { factor: result.correctionFactor })
+                      }}</template
                     >
                   </q-item-label>
                 </q-item-section>
               </template>
               <div class="text-caption text-grey-7 q-mb-xs">
-                KE factors (IE per 1 KE). Change any for this meal.
+                {{ t('calculator.keFactorsHelp') }}
               </div>
               <div v-for="(w, i) in effectiveKe" :key="`ke-${i}`" class="row items-center q-mb-xs">
                 <div class="col text-body2" :class="{ 'text-weight-bold': w.active }">
@@ -311,7 +321,7 @@
               </div>
               <template v-if="applyCorrection">
                 <div class="text-caption text-grey-7 q-mt-sm q-mb-xs">
-                  Correction factors (1 IE lowers by … mmol/L)
+                  {{ t('calculator.corrFactorsHelp') }}
                 </div>
                 <div
                   v-for="(w, i) in effectiveCorrection"
@@ -336,21 +346,27 @@
                 </div>
               </template>
               <div v-if="factorsChanged" class="text-caption text-orange-9 q-mt-sm">
-                Changed for this meal only.
-                <a class="cursor-pointer" data-test="meal-factor-reset" @click="resetFactors"
-                  >Use defaults</a
-                >
+                {{ t('calculator.changedOnce') }}
+                <a class="cursor-pointer" data-test="meal-factor-reset" @click="resetFactors">{{
+                  t('calculator.useDefaults')
+                }}</a>
               </div>
             </q-expansion-item>
           </q-step>
-          <q-step :name="3" title="Dose" icon="vaccines">
+          <q-step :name="3" :title="t('calculator.stepDose')" icon="vaccines">
             <div v-if="result.ok" class="text-center" data-test="meal-summary">
-              <div class="text-caption">Suggested dose</div>
+              <div class="text-caption">{{ t('calculator.suggested') }}</div>
               <div class="text-h3 text-weight-bold" data-test="meal-total">
                 {{ result.dose.total }} <span class="text-h6">IE</span>
               </div>
               <div class="text-caption q-mt-xs">
-                Blood {{ glucose === '' ? '—' : glucose }} · {{ keTotal }} KE · {{ whenLabel }}
+                {{
+                  t('calculator.summary', {
+                    glucose: glucose === '' ? '—' : glucose,
+                    ke: keTotal,
+                    when: whenLabel,
+                  })
+                }}
               </div>
               <q-banner
                 v-for="w in result.dose.warnings"
@@ -372,18 +388,20 @@
                 v-if="mealStep > 1"
                 flat
                 no-caps
-                label="Back"
+                :label="t('common.back')"
                 data-test="meal-back"
                 @click="mealStep--"
               />
-              <q-btn v-else flat no-caps label="Cancel" v-close-popup />
+              <q-btn v-else flat no-caps :label="t('common.cancel')" v-close-popup />
               <q-space />
               <q-btn
                 v-if="mealStep < 3"
                 unelevated
                 no-caps
                 color="primary"
-                :label="mealStep === 1 && mealGlucose.trim() === '' ? 'Skip' : 'Next'"
+                :label="
+                  mealStep === 1 && mealGlucose.trim() === '' ? t('common.skip') : t('common.next')
+                "
                 :disable="mealStep === 1 && !mealGlucoseOk"
                 data-test="meal-next"
                 @click="mealNext"
@@ -393,7 +411,7 @@
                 unelevated
                 no-caps
                 color="primary"
-                :label="editing ? 'Save changes' : 'Add to table'"
+                :label="editing ? t('calculator.saveChanges') : t('calculator.addToTable')"
                 :disable="!result.ok || saving"
                 :loading="saving"
                 data-test="meal-save"
@@ -409,12 +427,12 @@
     <q-dialog v-model="glucoseDialog" position="bottom">
       <q-card class="sheet">
         <q-card-section>
-          <div class="text-h6">Blood sugar</div>
+          <div class="text-h6">{{ t('calculator.glucoseTitle') }}</div>
           <q-input
             v-model="glucoseDraft"
             type="text"
             inputmode="decimal"
-            label="mmol/L"
+            :label="t('calculator.glucoseUnit')"
             outlined
             autofocus
             class="q-mt-sm"
@@ -426,14 +444,14 @@
           </div>
         </q-card-section>
         <q-card-actions class="q-px-md q-pb-md">
-          <q-btn flat no-caps label="Cancel" v-close-popup />
+          <q-btn flat no-caps :label="t('common.cancel')" v-close-popup />
           <q-space />
           <q-btn
             unelevated
             no-caps
             size="lg"
             color="red-7"
-            label="Done"
+            :label="t('common.done')"
             :disable="!glucoseDraftValid || saving"
             :loading="saving"
             data-test="glucose-done"
@@ -447,14 +465,21 @@
     <q-dialog v-model="timeDialog" position="bottom">
       <q-card class="sheet">
         <q-card-section>
-          <div class="text-h6">Date and time</div>
+          <div class="text-h6">{{ t('calculator.dateTime') }}</div>
           <q-input v-model="date" type="date" outlined class="q-mt-sm" data-test="date" />
           <q-input v-model="time" type="time" outlined class="q-mt-sm" data-test="time" />
         </q-card-section>
         <q-card-actions class="q-px-md q-pb-md">
-          <q-btn flat no-caps label="Now" data-test="time-now" @click="setNow" />
+          <q-btn flat no-caps :label="t('common.now')" data-test="time-now" @click="setNow" />
           <q-space />
-          <q-btn unelevated no-caps size="lg" color="primary" label="Done" v-close-popup />
+          <q-btn
+            unelevated
+            no-caps
+            size="lg"
+            color="primary"
+            :label="t('common.done')"
+            v-close-popup
+          />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -463,16 +488,22 @@
     <q-dialog :model-value="!!toRemove" @update:model-value="toRemove = null">
       <q-card data-test="remove-confirm">
         <q-card-section>
-          <div class="text-subtitle1">Remove this entry?</div>
-          <div class="text-grey-7">{{ toRemove?.time }} · This cannot be undone.</div>
+          <div class="text-subtitle1">{{ t('calculator.removeTitle') }}</div>
+          <div class="text-grey-7">{{ t('calculator.removeBody', { time: toRemove?.time }) }}</div>
         </q-card-section>
         <q-card-actions align="right">
-          <q-btn flat no-caps label="Cancel" data-test="remove-cancel" @click="toRemove = null" />
+          <q-btn
+            flat
+            no-caps
+            :label="t('common.cancel')"
+            data-test="remove-cancel"
+            @click="toRemove = null"
+          />
           <q-btn
             flat
             no-caps
             color="negative"
-            label="Remove"
+            :label="t('common.remove')"
             data-test="remove-confirm-btn"
             @click="confirmRemove"
           />
@@ -484,6 +515,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { factorForTime } from '@/lib/factors';
 import { HIGH_GLUCOSE_MMOL, LOW_GLUCOSE_MMOL, calculateDose, type DoseResult } from '@/lib/insulin';
 import {
@@ -500,6 +532,8 @@ import GlucoseChart from '@/components/GlucoseChart.vue';
 import { useSelectedPatient } from '@/lib/selectedPatient';
 import { buildSchedule, loadLocalSettings } from '@/lib/localSettings';
 import { hourFromTime, nowAsTime, todayAsDate } from '@/lib/schedule';
+
+const { t, locale } = useI18n();
 
 const KE_QUICK = [0.5, 1, 2, 3];
 
@@ -624,15 +658,16 @@ const result = computed<Result>(() => {
     const sch = schedule.value;
     const ke = effectiveKe.value;
     const corr = effectiveCorrection.value;
-    if (ke.some((w) => !(w.factor > 0))) throw new Error('KE factors must be above 0');
+    if (ke.some((w) => !(w.factor > 0))) throw new Error(t('calculator.kePositive'));
     if (applyCorrection.value && corr.some((w) => !(w.factor > 0))) {
-      throw new Error('Correction factors must be above 0');
+      throw new Error(t('calculator.corrPositive'));
     }
     const keFactor = factorForTime(ke, time.value);
     const correctionFactor = factorForTime(corr, time.value);
-    if (keFactor === null) throw new Error(`No KE factor set for ${time.value}.`);
-    if (correctionFactor === null) throw new Error(`No correction factor set for ${time.value}.`);
-    if (sch.target === null) throw new Error('No correction target set.');
+    if (keFactor === null) throw new Error(t('calculator.noKeFactor', { time: time.value }));
+    if (correctionFactor === null)
+      throw new Error(t('calculator.noCorrFactor', { time: time.value }));
+    if (sch.target === null) throw new Error(t('calculator.noTarget'));
 
     return {
       ok: true,
@@ -651,7 +686,7 @@ const result = computed<Result>(() => {
       }),
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Invalid input' };
+    return { ok: false, error: e instanceof Error ? e.message : t('errors.invalidInput') };
   }
 });
 
@@ -675,7 +710,7 @@ const hasMore = ref(false);
 let loadingMore = false;
 
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' });
 
 function rowToMeal(r: RecordRow): Meal {
   return {
@@ -711,8 +746,8 @@ function glucoseClass(g: number | ''): string {
 
 function glucoseWarnings(g: number | ''): string[] {
   if (g === '') return [];
-  if (g < LOW_GLUCOSE_MMOL) return ['Glucose was low (under 3.9 mmol/L).'];
-  if (g > HIGH_GLUCOSE_MMOL) return ['Glucose was high (over 13.9 mmol/L).'];
+  if (g < LOW_GLUCOSE_MMOL) return [t('calculator.glucoseLow')];
+  if (g > HIGH_GLUCOSE_MMOL) return [t('calculator.glucoseHigh')];
   return [];
 }
 
@@ -730,7 +765,7 @@ async function loadRecords() {
     meals.value = rows.map(rowToMeal);
     hasMore.value = rows.length >= PAGE_SIZE;
   } catch (e) {
-    recordsError.value = e instanceof Error ? e.message : 'Could not load records';
+    recordsError.value = e instanceof Error ? e.message : t('calculator.loadRecordsFailed');
   } finally {
     loadingRecords.value = false;
   }
@@ -750,7 +785,7 @@ async function loadMore(_index: number, done: (stop?: boolean) => void) {
     hasMore.value = rows.length >= PAGE_SIZE;
     done(!hasMore.value);
   } catch (e) {
-    recordsError.value = e instanceof Error ? e.message : 'Could not load records';
+    recordsError.value = e instanceof Error ? e.message : t('calculator.loadRecordsFailed');
     done(true);
   } finally {
     loadingMore = false;
@@ -784,7 +819,7 @@ async function recordMeal(): Promise<string | null> {
       if (edited) await updateRecord(edited.id, values);
       else await addRecord({ patientId: patientId.value, ...values });
     } catch (e) {
-      return e instanceof Error ? e.message : 'Could not save the record';
+      return e instanceof Error ? e.message : t('calculator.saveRecordFailed');
     } finally {
       saving.value = false;
     }
@@ -826,7 +861,7 @@ async function removeMeal(m: Meal) {
     await deleteRecord(m.id);
     meals.value = meals.value.filter((x) => x.id !== m.id);
   } catch (e) {
-    recordsError.value = e instanceof Error ? e.message : 'Could not remove the record';
+    recordsError.value = e instanceof Error ? e.message : t('calculator.removeRecordFailed');
   }
 }
 // Chart: readings of the last 24 h, oldest first (its x axis is time of day only).

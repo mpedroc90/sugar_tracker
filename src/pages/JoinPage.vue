@@ -3,7 +3,9 @@ import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/lib/auth';
 import { acceptInvite } from '@/lib/patients';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { session, ready } = useAuth();
@@ -18,7 +20,7 @@ async function join() {
     await acceptInvite(String(route.params.token));
     await router.replace('/patients');
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not join';
+    error.value = e instanceof Error ? e.message : t('join.failed');
   }
 }
 
@@ -41,11 +43,11 @@ onMounted(() => {
       <q-card-section class="text-center">
         <template v-if="!error">
           <q-spinner size="32px" />
-          <div class="q-mt-sm" data-test="joining">Joining…</div>
+          <div class="q-mt-sm" data-test="joining">{{ t('join.joining') }}</div>
         </template>
         <template v-else>
           <q-banner class="bg-negative text-white" rounded data-test="error">{{ error }}</q-banner>
-          <q-btn flat no-caps class="q-mt-md" label="Go to patients" to="/patients" />
+          <q-btn flat no-caps class="q-mt-md" :label="t('join.goToPatients')" to="/patients" />
         </template>
       </q-card-section>
     </q-card>

@@ -11,7 +11,9 @@ import {
   type Patient,
 } from '@/lib/patients';
 import { useSelectedPatient } from '@/lib/selectedPatient';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const router = useRouter();
 const { session, ready } = useAuth();
 const { forget } = useSelectedPatient();
@@ -34,7 +36,7 @@ async function load() {
   try {
     patients.value = await listPatients();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not load patients';
+    error.value = e instanceof Error ? e.message : t('patients.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -50,7 +52,7 @@ async function add() {
     newName.value = '';
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not create patient';
+    error.value = e instanceof Error ? e.message : t('patients.createFailed');
   } finally {
     creating.value = false;
   }
@@ -67,7 +69,7 @@ async function remove() {
     patients.value = patients.value.filter((x) => x.id !== p.id);
     toDelete.value = null;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not delete patient';
+    error.value = e instanceof Error ? e.message : t('patients.deleteFailed');
     toDelete.value = null;
   } finally {
     deleting.value = false;
@@ -80,7 +82,7 @@ async function invite(p: Patient) {
   try {
     links.value[p.id] = inviteUrl(await createInvite(p.id));
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not create invite';
+    error.value = e instanceof Error ? e.message : t('patients.inviteFailed');
   } finally {
     inviting.value = null;
   }
@@ -98,7 +100,12 @@ async function copy(id: string) {
 
 async function share(p: Patient) {
   const link = links.value[p.id];
-  if (link) await navigator.share({ title: 'Sugar Tracker', text: `Join ${p.name}`, url: link });
+  if (link)
+    await navigator.share({
+      title: 'Sugar Tracker',
+      text: t('patients.shareText', { name: p.name }),
+      url: link,
+    });
 }
 
 onMounted(() => {
@@ -117,12 +124,12 @@ onMounted(() => {
 <template>
   <q-page class="q-pa-md">
     <div class="patients column q-gutter-md">
-      <div class="text-h6">Patients</div>
+      <div class="text-h6">{{ t('patients.title') }}</div>
 
       <q-form class="row q-gutter-sm no-wrap" @submit.prevent="add">
         <q-input
           v-model="newName"
-          label="New patient name"
+          :label="t('patients.newName')"
           outlined
           dense
           class="col"
@@ -131,7 +138,7 @@ onMounted(() => {
         <q-btn
           type="submit"
           color="primary"
-          label="Add"
+          :label="t('common.add')"
           :loading="creating"
           :disable="!newName.trim()"
           data-test="add"
@@ -144,7 +151,7 @@ onMounted(() => {
 
       <q-spinner v-if="loading" />
       <div v-else-if="patients.length === 0" class="text-grey-7" data-test="empty">
-        No patients yet. Add one above, or open an invite link someone sent you.
+        {{ t('patients.empty') }}
       </div>
 
       <q-card v-for="p in patients" :key="p.id" flat bordered data-test="patient">
@@ -154,7 +161,7 @@ onMounted(() => {
             <q-btn
               flat
               no-caps
-              label="Settings"
+              :label="t('common.settings')"
               :to="`/patients/${p.id}/settings`"
               data-test="settings"
             />
@@ -162,7 +169,7 @@ onMounted(() => {
               flat
               no-caps
               color="primary"
-              label="Invite"
+              :label="t('common.invite')"
               :loading="inviting === p.id"
               data-test="invite"
               @click="invite(p)"
@@ -171,7 +178,7 @@ onMounted(() => {
               flat
               no-caps
               color="negative"
-              label="Delete"
+              :label="t('common.delete')"
               data-test="delete"
               @click="toDelete = p"
             />
@@ -182,7 +189,7 @@ onMounted(() => {
               readonly
               outlined
               dense
-              label="Invite link (valid 7 days)"
+              :label="t('patients.inviteLink')"
               data-test="link"
             >
               <template #append>
@@ -190,10 +197,17 @@ onMounted(() => {
                   flat
                   dense
                   no-caps
-                  :label="copied === p.id ? 'Copied' : 'Copy'"
+                  :label="copied === p.id ? t('common.copied') : t('common.copy')"
                   @click="copy(p.id)"
                 />
-                <q-btn v-if="canShare" flat dense no-caps label="Share" @click="share(p)" />
+                <q-btn
+                  v-if="canShare"
+                  flat
+                  dense
+                  no-caps
+                  :label="t('common.share')"
+                  @click="share(p)"
+                />
               </template>
             </q-input>
           </div>
@@ -204,19 +218,26 @@ onMounted(() => {
     <q-dialog :model-value="!!toDelete" @update:model-value="toDelete = null">
       <q-card data-test="confirm">
         <q-card-section>
-          <div class="text-subtitle1">Delete {{ toDelete?.name }}?</div>
+          <div class="text-subtitle1">
+            {{ t('patients.deleteTitle', { name: toDelete?.name }) }}
+          </div>
           <div class="text-grey-7">
-            Removes all their records, meals, factors and settings for everyone with access. This
-            cannot be undone.
+            {{ t('patients.deleteBody') }}
           </div>
         </q-card-section>
         <q-card-actions align="right">
-          <q-btn flat no-caps label="Cancel" data-test="cancel" @click="toDelete = null" />
+          <q-btn
+            flat
+            no-caps
+            :label="t('common.cancel')"
+            data-test="cancel"
+            @click="toDelete = null"
+          />
           <q-btn
             flat
             no-caps
             color="negative"
-            label="Delete"
+            :label="t('common.delete')"
             :loading="deleting"
             data-test="confirm-delete"
             @click="remove"

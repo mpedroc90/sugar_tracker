@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { useAuth } from '@/lib/auth';
+import { t } from '@/i18n';
 import { trimTime } from '@/lib/factors';
 import { getSettings, listFactors, listPatients, type Patient } from '@/lib/patients';
 
@@ -26,7 +27,7 @@ const source = computed<'patient' | 'local'>(() =>
 const label = computed(
   () =>
     (source.value === 'patient' && patients.value.find((p) => p.id === patientId.value)?.name) ||
-    'This device',
+    t('nav.thisDevice'),
 );
 
 function choose(id: string | null) {
@@ -62,7 +63,7 @@ async function loadFactors(id: string) {
       maxCorrection: s?.max_correction ?? null,
     };
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Could not load factors';
+    loadError.value = e instanceof Error ? e.message : t('errors.loadFactors');
   }
 }
 

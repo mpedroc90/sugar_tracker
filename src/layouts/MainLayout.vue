@@ -3,7 +3,11 @@ import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/lib/auth';
 import { useSelectedPatient } from '@/lib/selectedPatient';
+import { LANGS, useLanguage } from '@/lib/language';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
+const { lang, setLang } = useLanguage();
 const route = useRoute();
 const router = useRouter();
 const { session, signOut } = useAuth();
@@ -17,10 +21,10 @@ function openPicker() {
 }
 
 const links = [
-  { to: '/', label: 'Calculator', icon: 'calculate' },
-  { to: '/practice', label: 'Practice', icon: 'school' },
-  { to: '/foods', label: 'Foods', icon: 'restaurant' },
-  { to: '/patients', label: 'Patients', icon: 'groups' },
+  { to: '/', label: 'nav.calculator', icon: 'calculate' },
+  { to: '/practice', label: 'nav.practice', icon: 'school' },
+  { to: '/foods', label: 'nav.foods', icon: 'restaurant' },
+  { to: '/patients', label: 'nav.patients', icon: 'groups' },
 ];
 
 // Close the menu after navigating.
@@ -45,7 +49,7 @@ async function onSignOut() {
           dense
           round
           icon="menu"
-          aria-label="Menu"
+          :aria-label="t('nav.menu')"
           data-test="menu-btn"
           @click="drawer = !drawer"
         />
@@ -66,16 +70,31 @@ async function onSignOut() {
             data-test="nav-link"
           >
             <q-item-section avatar><q-icon :name="l.icon" /></q-item-section>
-            <q-item-section>{{ l.label }}</q-item-section>
+            <q-item-section>{{ t(l.label) }}</q-item-section>
           </q-item>
         </q-list>
+
+        <q-separator />
+        <div class="q-pa-md">
+          <div class="text-caption text-grey-7 q-mb-xs">{{ t('nav.language') }}</div>
+          <q-btn-toggle
+            :model-value="lang"
+            :options="LANGS.map((l) => ({ label: l.toUpperCase(), value: l }))"
+            toggle-color="primary"
+            spread
+            no-caps
+            unelevated
+            data-test="drawer-lang"
+            @update:model-value="setLang"
+          />
+        </div>
 
         <q-separator />
         <q-list>
           <q-item clickable data-test="select-patient" @click="openPicker">
             <q-item-section avatar><q-icon name="swap_horiz" /></q-item-section>
             <q-item-section>
-              <q-item-label caption>Patient</q-item-label>
+              <q-item-label caption>{{ t('nav.patient') }}</q-item-label>
               <q-item-label data-test="patient-label">{{ label }}</q-item-label>
             </q-item-section>
           </q-item>
@@ -86,7 +105,7 @@ async function onSignOut() {
           <q-item v-if="session" clickable data-test="sign-out" @click="onSignOut">
             <q-item-section avatar><q-icon name="logout" /></q-item-section>
             <q-item-section>
-              <q-item-label>Sign out</q-item-label>
+              <q-item-label>{{ t('nav.signOut') }}</q-item-label>
               <q-item-label caption class="ellipsis" data-test="email">
                 {{ session.user.email }}
               </q-item-label>
@@ -94,7 +113,7 @@ async function onSignOut() {
           </q-item>
           <q-item v-else to="/login" clickable data-test="sign-in">
             <q-item-section avatar><q-icon name="login" /></q-item-section>
-            <q-item-section>Sign in</q-item-section>
+            <q-item-section>{{ t('nav.signIn') }}</q-item-section>
           </q-item>
         </q-list>
       </div>
@@ -103,7 +122,7 @@ async function onSignOut() {
     <q-dialog v-model="pickerOpen" position="bottom">
       <q-card class="sheet">
         <q-card-section class="q-pb-none">
-          <div class="text-h6">Calculate for</div>
+          <div class="text-h6">{{ t('nav.calculateFor') }}</div>
         </q-card-section>
         <q-list>
           <q-item
@@ -115,8 +134,8 @@ async function onSignOut() {
           >
             <q-item-section avatar><q-icon name="smartphone" /></q-item-section>
             <q-item-section>
-              <q-item-label>This device</q-item-label>
-              <q-item-label caption>Factors stored on this phone</q-item-label>
+              <q-item-label>{{ t('nav.thisDevice') }}</q-item-label>
+              <q-item-label caption>{{ t('nav.factorsOnPhone') }}</q-item-label>
             </q-item-section>
           </q-item>
           <q-item
@@ -133,7 +152,7 @@ async function onSignOut() {
           </q-item>
           <q-item v-if="!session" v-close-popup to="/login" clickable>
             <q-item-section avatar><q-icon name="login" /></q-item-section>
-            <q-item-section>Sign in to use a patient's factors</q-item-section>
+            <q-item-section>{{ t('nav.signInForPatient') }}</q-item-section>
           </q-item>
         </q-list>
         <div class="safe-bottom" />
