@@ -106,12 +106,16 @@
               {{ fmt(solution.dose.carbDose) }} IE
             </div>
             <div v-if="solution.rebound" data-test="rebound-line">
-              Correction skipped: low of {{ lowest.value }} at {{ lowest.time }}. The liver is
-              releasing sugar, so the rise is not a real high.
+              Correction skipped: low of {{ recent!.value }} at {{ recent!.time }}, under 2 hours
+              before the meal. The liver is releasing sugar, so the rise is not a real high.
             </div>
             <div v-else data-test="correction-line">
               Correction: ({{ round.glucose }} − {{ round.factors.target }}) ÷
               {{ round.factors.correctionFactor }} = {{ fmt(solution.dose.correctionDose) }} IE
+            </div>
+            <div v-if="oldLow" class="text-caption text-grey-8" data-test="old-low-line">
+              The low of {{ oldLow.value }} at {{ oldLow.time }} was more than 2 hours before the
+              meal, so it no longer blocks the correction.
             </div>
             <div v-for="w in solution.dose.warnings" :key="w" class="text-caption text-grey-8">
               {{ w }}
@@ -142,11 +146,14 @@
 import { computed, ref, watch } from 'vue';
 import GlucoseChart from '@/components/GlucoseChart.vue';
 import { factorForTime } from '@/lib/factors';
+import { LOW_GLUCOSE_MMOL } from '@/lib/insulin';
 import { buildSchedule, loadLocalSettings } from '@/lib/localSettings';
 import {
   generateRound,
   isCorrect,
+  lowestLow,
   parseDose,
+  recentLow,
   solve,
   type Round,
   type RoundFactors,
@@ -208,8 +215,11 @@ watch(
 );
 
 const solution = computed(() => (round.value ? solve(round.value) : null));
-const lowest = computed(() =>
-  round.value!.history.reduce((lo, h) => (h.value < lo.value ? h : lo)),
+const recent = computed(() => recentLow(round.value!.history, round.value!.time));
+const oldLow = computed(() =>
+  solution.value && !solution.value.rebound && round.value!.glucose >= LOW_GLUCOSE_MMOL
+    ? lowestLow(round.value!.history)
+    : null,
 );
 const chartPoints = computed(() =>
   round.value
@@ -240,12 +250,12 @@ const tip = computed(() => {
   const s = solution.value;
   if (right.value || !s || answerGiven.value === null) return '';
   if (s.rebound && isCorrect(answerGiven.value, s.withCorrection.total)) {
-    return 'You corrected the rebound. After a low, give the carb dose only.';
+    return 'You corrected the rebound. Within 2 hours of a low, give the carb dose only.';
   }
   const step = round.value!.factors.step;
   const carbsOnly = Math.round(s.dose.carbDose / step) * step;
   if (!s.rebound && isCorrect(answerGiven.value, carbsOnly)) {
-    return 'You skipped the correction, but there was no low in the history.';
+    return 'You skipped the correction, but no low in the 2 hours before the meal blocks it.';
   }
   return '';
 });

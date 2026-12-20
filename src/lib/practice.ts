@@ -37,6 +37,9 @@ export interface Solution {
   withCorrection: DoseResult;
 }
 
+/** No correction for this long after a low reading. */
+export const REBOUND_WINDOW_MIN = 120;
+
 const MIN_HISTORY = 3;
 const MAX_HISTORY = 4;
 
@@ -49,17 +52,45 @@ export const formatTime = (minutes: number): string => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
+const toMinutes = (hhmm: string): number => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+
+/** Minutes from `from` to `to` (HH:MM), going forward across midnight when needed. */
+export const minutesBetween = (from: string, to: string): number =>
+  (((toMinutes(to) - toMinutes(from)) % 1440) + 1440) % 1440;
+
+/** Lowest reading under 3.9 mmol/L taken within the window before the meal, if any. */
+export function recentLow(history: Reading[], mealTime: string): Reading | null {
+  let low: Reading | null = null;
+  for (const h of history) {
+    if (h.value >= LOW_GLUCOSE_MMOL) continue;
+    if (minutesBetween(h.time, mealTime) > REBOUND_WINDOW_MIN) continue;
+    if (!low || h.value < low.value) low = h;
+  }
+  return low;
+}
+
+/** Any reading under 3.9 mmol/L, however long ago. */
+export const lowestLow = (history: Reading[]): Reading | null =>
+  history.reduce<Reading | null>(
+    (lo, h) => (h.value < LOW_GLUCOSE_MMOL && (!lo || h.value < lo.value) ? h : lo),
+    null,
+  );
+
 /**
  * After a low the liver releases stored sugar, so glucose climbs on its own.
- * Correcting that rise would overshoot into another low: carbs only.
+ * Within 2 hours of a low reading, do not correct: carbs only. Older lows no longer count.
+ * A glucose still under 3.9 is a plain low, not a rebound.
  */
-export function isRebound(history: Reading[], glucose: number): boolean {
-  return glucose >= LOW_GLUCOSE_MMOL && history.some((h) => h.value < LOW_GLUCOSE_MMOL);
+export function isRebound(history: Reading[], glucose: number, mealTime: string): boolean {
+  return glucose >= LOW_GLUCOSE_MMOL && recentLow(history, mealTime) !== null;
 }
 
 export function solve(round: Round): Solution {
   const { ke, glucose, factors } = round;
-  const rebound = isRebound(round.history, glucose);
+  const rebound = isRebound(round.history, glucose, round.time);
   const input = { ke, glucose, ...factors };
   return {
     rebound,
@@ -68,9 +99,8 @@ export function solve(round: Round): Solution {
   };
 }
 
-/** Readings that fall to a low, then climb back up. Returns oldest first, plus the current value. */
-function reboundValues(rng: Rng, n: number): { values: number[]; current: number } {
-  const lowAt = int(rng, 0, n - 1);
+/** Readings that fall to a low at `lowAt`, then climb back up. Oldest first, plus the current value. */
+function reboundValues(rng: Rng, n: number, lowAt: number): { values: number[]; current: number } {
   const values = new Array<number>(n);
   values[lowAt] = r1(2.4 + rng() * 1.4);
   for (let i = lowAt - 1; i >= 0; i--) values[i] = r1(values[i + 1]! + 0.8 + rng() * 2.5);
@@ -90,11 +120,15 @@ function steadyValues(rng: Rng, n: number): { values: number[]; current: number 
 /**
  * Builds one exercise. `factorsAt` returns the factors for a time of day, or null when the
  * schedule has a gap there. Returns null when no time of day has factors.
+ *
+ * Kinds: a low inside the 2 hour window (skip the correction), a low older than the window
+ * (correct as usual), or no low at all.
  */
 export function generateRound(
   factorsAt: (hhmm: string) => RoundFactors | null,
   rng: Rng = Math.random,
   reboundShare = 0.4,
+  oldLowShare = 0.15,
 ): Round | null {
   for (let attempt = 0; attempt < 60; attempt++) {
     const minutes = int(rng, 0, 287) * 5;
@@ -102,9 +136,7 @@ export function generateRound(
     const factors = factorsAt(time);
     if (!factors) continue;
 
-    const wantRebound = rng() < reboundShare;
     const n = int(rng, MIN_HISTORY, MAX_HISTORY);
-    const { values, current } = wantRebound ? reboundValues(rng, n) : steadyValues(rng, n);
 
     // Readings 45-90 minutes apart, ending before the meal.
     const times: string[] = [];
@@ -113,6 +145,23 @@ export function generateRound(
       t -= int(rng, 9, 18) * 5;
       times.unshift(formatTime(t));
     }
+    const age = times.map((x) => minutesBetween(x, time));
+
+    const roll = rng();
+    const inWindow = age.flatMap((a, i) => (a <= REBOUND_WINDOW_MIN ? [i] : []));
+    const outside = age.flatMap((a, i) => (a > REBOUND_WINDOW_MIN ? [i] : []));
+    const kind =
+      roll < reboundShare
+        ? 'rebound'
+        : roll < reboundShare + oldLowShare && outside.length > 0
+          ? 'oldLow'
+          : 'steady';
+
+    const pool = kind === 'rebound' ? inWindow : outside;
+    const { values, current } =
+      kind === 'steady'
+        ? steadyValues(rng, n)
+        : reboundValues(rng, n, pool[int(rng, 0, pool.length - 1)]!);
 
     const round: Round = {
       time,
@@ -121,8 +170,8 @@ export function generateRound(
       glucose: current,
       factors,
     };
-    // A rebound exercise is pointless if skipping the correction changes nothing.
-    if (wantRebound) {
+    // Skipping the correction must change the dose, or the exercise teaches nothing.
+    if (kind === 'rebound') {
       const s = solve(round);
       if (s.dose.total === s.withCorrection.total) continue;
     }

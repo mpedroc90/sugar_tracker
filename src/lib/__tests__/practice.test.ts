@@ -3,6 +3,8 @@ import {
   generateRound,
   isCorrect,
   isRebound,
+  lowestLow,
+  recentLow,
   parseDose,
   solve,
   type Round,
@@ -27,39 +29,83 @@ function seeded(seed: number) {
   };
 }
 
-const h = (...values: number[]) => values.map((value, i) => ({ time: `0${i}:00`, value }));
+const hAt = (...r: [string, number][]) => r.map(([time, value]) => ({ time, value }));
 
 describe('isRebound', () => {
-  it('is true when an earlier reading was low and glucose is back up', () => {
-    expect(isRebound(h(7, 3.2, 5), 9)).toBe(true);
+  it('is true for a low within 2 hours of the meal', () => {
+    expect(isRebound(hAt(['09:00', 7], ['10:30', 3.2], ['11:00', 5]), 9, '12:00')).toBe(true);
+  });
+  it('counts exactly 2 hours as inside the window', () => {
+    expect(isRebound(hAt(['10:00', 3.2], ['11:00', 5], ['11:30', 6]), 9, '12:00')).toBe(true);
+  });
+  it('ignores a low older than 2 hours', () => {
+    expect(isRebound(hAt(['09:00', 3.2], ['10:00', 5], ['11:00', 6]), 9, '12:00')).toBe(false);
+  });
+  it('handles a window across midnight', () => {
+    expect(isRebound(hAt(['22:30', 7], ['23:30', 3.2], ['23:50', 5]), 9, '00:30')).toBe(true);
+    expect(isRebound(hAt(['21:00', 3.2], ['23:00', 6], ['23:50', 6]), 9, '00:30')).toBe(false);
   });
   it('is false without a low in the history', () => {
-    expect(isRebound(h(7, 4, 5), 9)).toBe(false);
+    expect(isRebound(hAt(['10:00', 7], ['11:00', 4], ['11:30', 5]), 9, '12:00')).toBe(false);
   });
   it('is false while still low: that is a low, not a rebound', () => {
-    expect(isRebound(h(7, 3.2), 3.5)).toBe(false);
+    expect(isRebound(hAt(['11:00', 3.2], ['11:30', 3.4], ['11:45', 3.5]), 3.5, '12:00')).toBe(
+      false,
+    );
   });
 });
 
 describe('solve', () => {
-  const round = (history: number[], glucose: number): Round => ({
+  const round = (history: [string, number][], glucose: number): Round => ({
     time: '12:00',
     ke: 3,
-    history: h(...history),
+    history: hAt(...history),
     glucose,
     factors,
   });
 
   it('adds carb and correction doses', () => {
-    const s = solve(round([8, 9, 10], 10));
+    const s = solve(
+      round(
+        [
+          ['09:00', 8],
+          ['10:00', 9],
+          ['11:00', 10],
+        ],
+        10,
+      ),
+    );
     expect(s.rebound).toBe(false);
     expect(s.dose.total).toBe(5); // 3 + min((10-6)/2, 2)
   });
-  it('skips the correction after a low', () => {
-    const s = solve(round([8, 3.1, 6], 10));
+  it('skips the correction within 2 hours of a low', () => {
+    const s = solve(
+      round(
+        [
+          ['09:00', 8],
+          ['11:00', 3.1],
+          ['11:40', 6],
+        ],
+        10,
+      ),
+    );
     expect(s.rebound).toBe(true);
     expect(s.dose.total).toBe(3);
     expect(s.withCorrection.total).toBe(5);
+  });
+  it('corrects as usual when the low is older than 2 hours', () => {
+    const s = solve(
+      round(
+        [
+          ['08:00', 3.1],
+          ['09:30', 6],
+          ['11:00', 8],
+        ],
+        10,
+      ),
+    );
+    expect(s.rebound).toBe(false);
+    expect(s.dose.total).toBe(5);
   });
 });
 
@@ -70,14 +116,15 @@ describe('generateRound', () => {
     expect(generateRound(() => null, seeded(1))).toBeNull();
   });
 
-  it('always gives at least three readings, in time order, with consistent rebound labels', () => {
-    for (let seed = 1; seed <= 200; seed++) {
+  it('always gives at least three readings, and the rule matches what was generated', () => {
+    for (let seed = 1; seed <= 300; seed++) {
       const r = generateRound(at, seeded(seed))!;
       expect(r.history.length).toBeGreaterThanOrEqual(3);
       expect(r.ke).toBeGreaterThan(0);
       const s = solve(r);
+      expect(s.rebound).toBe(recentLow(r.history, r.time) !== null && r.glucose >= 3.9);
       if (s.rebound) expect(s.dose.total).not.toBe(s.withCorrection.total);
-      else expect(r.history.every((x) => x.value >= 3.9)).toBe(true);
+      if (lowestLow(r.history) === null) expect(s.rebound).toBe(false);
     }
   });
 
