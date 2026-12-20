@@ -14,6 +14,8 @@ export interface RecordRow {
   correctionDose: number;
   keFactor: number;
   correctionFactor: number;
+  /** Whether the correction was applied when saved. */
+  correctionApplied?: boolean;
 }
 
 export interface NewRecord {
@@ -65,6 +67,7 @@ interface MealRow {
   correction_dose: number | string | null;
   ke_factor: number | string | null;
   correction_factor: number | string | null;
+  correction_applied: boolean | null;
   blood: { value: number | string } | null;
 }
 
@@ -78,7 +81,7 @@ export async function listRecords(
   let q = supabase
     .from('meals')
     .select(
-      'id, eaten_at, ke, dose_total, carb_dose, correction_dose, ke_factor, correction_factor, blood:blood_measure_records(value)',
+      'id, eaten_at, ke, dose_total, carb_dose, correction_dose, ke_factor, correction_factor, correction_applied, blood:blood_measure_records(value)',
     )
     .eq('patient_id', patientId);
   if (before) q = q.lt('eaten_at', before);
@@ -99,6 +102,7 @@ export async function listRecords(
     correctionDose: Number(r.correction_dose ?? 0),
     keFactor: Number(r.ke_factor ?? 0),
     correctionFactor: Number(r.correction_factor ?? 0),
+    correctionApplied: r.correction_applied ?? true,
   }));
 }
 
@@ -107,6 +111,28 @@ export async function addRecord(r: NewRecord, now = new Date()): Promise<string>
   return unwrap(
     await supabase.rpc('add_meal', {
       p_patient_id: r.patientId,
+      p_eaten_at: timeToDate(r.time, now, r.date).toISOString(),
+      p_ke: r.ke,
+      p_glucose: r.glucose === '' ? null : r.glucose,
+      p_dose_total: r.total,
+      p_carb_dose: r.carbDose,
+      p_correction_dose: r.correctionDose,
+      p_ke_factor: r.keFactor,
+      p_correction_factor: r.correctionFactor,
+      p_correction_applied: r.correctionApplied,
+    }),
+  );
+}
+
+/** Replaces a meal's values and its blood reading (added, changed or dropped) in one call. */
+export async function updateRecord(
+  id: string,
+  r: Omit<NewRecord, 'patientId'>,
+  now = new Date(),
+): Promise<void> {
+  unwrap(
+    await supabase.rpc('update_meal', {
+      p_meal_id: id,
       p_eaten_at: timeToDate(r.time, now, r.date).toISOString(),
       p_ke: r.ke,
       p_glucose: r.glucose === '' ? null : r.glucose,
